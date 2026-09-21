@@ -5,6 +5,7 @@ erl_crash.dump
 /_build
 /_checkouts
 /doc/*
+!/doc/*.md
 !/doc/_head.html
 !/doc/khepri-favicon.svg
 !/doc/khepri-logo*.svg
