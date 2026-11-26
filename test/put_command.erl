@@ -241,9 +241,6 @@ insert_a_node_with_condition_false_on_self_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S1)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual({error,
                   ?khepri_error(
                      mismatching_node,
@@ -306,9 +303,6 @@ insert_a_node_with_condition_false_on_self_using_dot_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S1)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual({error,
                   ?khepri_error(
                      mismatching_node,
@@ -371,9 +365,6 @@ insert_a_node_with_condition_false_on_parent_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S1)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual({error,
                   ?khepri_error(
                      mismatching_node,
@@ -405,9 +396,6 @@ insert_a_node_with_if_node_exists_true_on_self_test() ->
     {S1, Ret1, _SE1} = khepri_machine:apply(?META, Command1, S0),
     Root = khepri_machine:get_root(S1),
 
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual(
        #node{
           props = #{payload_version => 1,
@@ -438,9 +426,6 @@ insert_a_node_with_if_node_exists_true_on_self_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S2)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S2)),
     ?assertEqual({error,
                   ?khepri_error(
                      node_not_found,
@@ -466,9 +451,6 @@ insert_a_node_with_if_node_exists_false_on_self_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S1)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual({error,
                   ?khepri_error(
                      mismatching_node,
@@ -489,9 +471,6 @@ insert_a_node_with_if_node_exists_false_on_self_test() ->
     {S2, Ret2, _SE2} = khepri_machine:apply(?META, Command2, S0),
     Root = khepri_machine:get_root(S2),
 
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S2)),
     ?assertEqual(
        #node{
           props = #{payload_version => 1,
@@ -557,9 +536,6 @@ insert_a_node_with_if_node_exists_true_on_parent_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S2)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S2)),
     ?assertEqual({error,
                   ?khepri_error(
                      node_not_found,
@@ -586,9 +562,6 @@ insert_a_node_with_if_node_exists_false_on_parent_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S1)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual({error,
                   ?khepri_error(
                      mismatching_node,
@@ -610,9 +583,6 @@ insert_a_node_with_if_node_exists_false_on_parent_test() ->
     {S2, Ret2, _SE2} = khepri_machine:apply(?META, Command2, S0),
     Root = khepri_machine:get_root(S2),
 
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S2)),
     ?assertEqual(
        #node{
           props = #{payload_version => 1,
@@ -650,9 +620,6 @@ insert_with_a_path_matching_many_nodes_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S1)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual(
        {error,
         ?khepri_exception(
@@ -692,45 +659,57 @@ clear_payload_in_an_existing_node_test() ->
                                    child_list_length => 0}}}, Ret).
 
 put_command_bumps_applied_command_count_test() ->
-    Commands = [#put{path = [foo],
-                     payload = khepri_payload:data(value)}],
-    S0 = khepri_machine:init(#{store_id => ?FUNCTION_NAME,
-                               member => khepri_cluster:this_member(
-                                           ?FUNCTION_NAME),
-                               snapshot_interval => 3,
-                               commands => Commands}),
+    MacVer = maps:get(snapshot_from_aux_handler, ?API_BEHAV_MACVER_MAP) - 1,
+    meck:new(khepri_machine, [passthrough]),
+    meck:expect(khepri_machine, version, fun() -> MacVer end),
+    meck:validate(khepri_machine),
 
-    ?assertMatch(
-       Metrics1
-         when not is_map_key(applied_command_count, Metrics1) andalso
-              not is_map_key(unreleased_command_footprint, Metrics1),
-       khepri_machine:get_metrics(S0)),
+    try
+        Commands = [#put{path = [foo],
+                         payload = khepri_payload:data(value)}],
+        S0 = khepri_machine:init(#{store_id => ?FUNCTION_NAME,
+                                   member => khepri_cluster:this_member(
+                                               ?FUNCTION_NAME),
+                                   snapshot_interval => 3,
+                                   commands => Commands}),
 
-    Command1 = #put{path = [bar],
-                    payload = ?NO_PAYLOAD},
-    {S1, _, _SE1} = khepri_machine:apply(?META, Command1, S0),
+        ?assertMatch(
+           Metrics1
+             when not is_map_key(applied_command_count, Metrics1) andalso
+                  not is_map_key(unreleased_command_footprint, Metrics1),
+           khepri_machine:get_metrics(S0)),
 
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
+        Command1 = #put{path = [bar],
+                        payload = ?NO_PAYLOAD},
+        {S1, _, _SE1} = khepri_machine:apply(?META, Command1, S0),
 
-    Command2 = #put{path = [baz],
-                    payload = ?NO_PAYLOAD},
-    {S2, _, _SE2} = khepri_machine:apply(?META, Command2, S1),
+        ?assertMatch(
+           #{applied_command_count := 1},
+           khepri_machine:get_metrics(S1)),
 
-    ?assertMatch(
-       #{applied_command_count := 2},
-       khepri_machine:get_metrics(S2)),
+        Command2 = #put{path = [baz],
+                        payload = ?NO_PAYLOAD},
+        {S2, _, _SE2} = khepri_machine:apply(?META, Command2, S1),
 
-    Command3 = #put{path = [qux],
-                    payload = ?NO_PAYLOAD},
-    Meta = ?META,
-    {S3, _, SE3} = khepri_machine:apply(Meta, Command3, S2),
+        ?assertMatch(
+           #{applied_command_count := 2},
+           khepri_machine:get_metrics(S2)),
 
-    ?assertMatch(
-       Metrics2
-         when not is_map_key(applied_command_count, Metrics2) andalso
-              not is_map_key(unreleased_command_footprint, Metrics2),
-       khepri_machine:get_metrics(S3)),
-    ?assertEqual([{release_cursor, maps:get(index, Meta),
-                   khepri_machine:reset_metrics(S3)}], SE3).
+        Command3 = #put{path = [qux],
+                        payload = ?NO_PAYLOAD},
+        Meta = ?META,
+        {S3, _, SE3} = khepri_machine:apply(Meta, Command3, S2),
+
+        ?assertMatch(
+           Metrics2
+             when not is_map_key(applied_command_count, Metrics2) andalso
+                  not is_map_key(unreleased_command_footprint, Metrics2),
+           khepri_machine:get_metrics(S3)),
+        ?assert(
+           lists:member(
+             {release_cursor, maps:get(index, Meta),
+              khepri_machine:reset_metrics(S3)},
+             SE3))
+    after
+        meck:unload(khepri_machine)
+    end.
