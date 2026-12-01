@@ -115,6 +115,11 @@ never be called directly outside of Khepri.</p>
   <li>Changed the transaction return value to help distinguish the transaction
   function return value from an error with the communication with the Ra
   server.</li>
+  <li>Introduced aux state v1, alongside the ability to upgrade the aux state
+  record.</li>
+  <li>Moved the snapshot decision logic to the aux handler.</li>
+  <li>Changed the last snapshot request timestamp source from the monotonic
+  clock to the system time.</li>
   </ul>
   </td>
   </tr>
