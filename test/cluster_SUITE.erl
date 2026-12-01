@@ -1146,6 +1146,14 @@ can_restart_nodes_in_a_three_node_cluster(Config) ->
                  helpers:call(
                    Config, Node, khepri, get, [StoreId, [foo], Options]))
       end, Nodes),
+    lists:foreach(
+      fun(Node) ->
+              ct:pal(
+                "- khepri:fence() from node ~s", [Node]),
+              ?assertEqual(
+                 ok,
+                 helpers:call(Config, Node, khepri, fence, [StoreId]))
+      end, Nodes),
 
     %% Stop the current leader.
     {StoreId, StoppedLeaderNode1} = LeaderId1,
