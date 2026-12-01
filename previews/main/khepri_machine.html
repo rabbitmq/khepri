@@ -122,7 +122,7 @@ never be called directly outside of Khepri.</p>
 <h2><a name="types">Data Types</a></h2>
 
 <h3 class="typedecl"><a name="type-api_behaviour">api_behaviour()</a></h3>
-<p><code>api_behaviour() = dedup_protection | delete_reason_in_node_props | expire_dedups_from_tick | indirect_deletes_in_ret | uniform_write_ret | multi_table_projections | uniform_commands | request_snapshot | extended_trigger | cached_members_list | process_based_keep_while | transparent_tx_funs</code></p>
+<p><code>api_behaviour() = dedup_protection | delete_reason_in_node_props | expire_dedups_from_tick | indirect_deletes_in_ret | uniform_write_ret | multi_table_projections | uniform_commands | request_snapshot | extended_trigger | cached_members_list | process_based_keep_while | transparent_tx_funs | aux_state_v1 | snapshot_from_aux_handler</code></p>
 <p>  Name of a state machine API behaviour.</p>
 
 <h3 class="typedecl"><a name="type-async_ret">async_ret()</a></h3>
@@ -237,6 +237,7 @@ acknowledge the execution of a trigger.</p>
 <tr><td valign="top"><a href="#register_trigger-5">register_trigger/5</a></td><td>Registers a trigger.</td></tr>
 <tr><td valign="top"><a href="#register_projection-4">register_projection/4</a></td><td>Registers a projection.</td></tr>
 <tr><td valign="top"><a href="#unregister_projections-3">unregister_projections/3</a></td><td>Removes the given projections from the store.</td></tr>
+<tr><td valign="top"><a href="#init_aux-1">init_aux/1</a></td><td></td></tr>
 <tr><td valign="top"><a href="#convert_to_uniform_command-1">convert_to_uniform_command/1</a></td><td></td></tr>
 <tr><td valign="top"><a href="#version-0">version/0</a></td><td>Returns the state machine version.</td></tr>
 <tr><td valign="top"><a href="#which_module-1">which_module/1</a></td><td>Returns the state machine module corresponding to the given version.</td></tr>
@@ -377,6 +378,12 @@ exception is raised with the error.</p>
   <code>Names</code> may either be a list of projection names to remove or the atom
   <code>all</code>. When <code>all</code> is passed, every projection in the store is removed.
  </p>
+
+<h3 class="function"><a name="init_aux-1">init_aux/1</a></h3>
+<div class="spec">
+<p><code>init_aux(StoreId) -&gt; any()</code></p>
+<p></p>
+</div>
 
 <h3 class="function"><a name="convert_to_uniform_command-1">convert_to_uniform_command/1</a></h3>
 <div class="spec">
