@@ -2342,7 +2342,7 @@ can_use_snapshot_strategy_from_macver5(Config) ->
     try
         ct:pal("Start database"),
         Threshold = 100,
-        TimeInterval = 2,
+        TimeInterval = 4,
         RaServerConfig = #{cluster_name => StoreId,
                            machine_config =>
                            #{unreleased_command_footprint_threshold => Threshold,
