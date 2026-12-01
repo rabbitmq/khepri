@@ -8,11 +8,6 @@
 
 -include("src/khepri_node.hrl").
 
--record(khepri_machine_aux,
-        {store_id :: khepri:store_id(),
-         delayed_aux_queries = [] :: [khepri_machine:delayed_aux_query()],
-         maybe_down_procs = #{}}).
-
 %% The current/latest version of the state machine is defined in this macro
 %% instead of `khepri_machine:version/0' only. This way, it can be used in
 %% function specs too.
@@ -35,7 +30,9 @@
           cached_members_list         => 4,
           process_based_keep_while    => 4,
 
-          transparent_tx_funs         => 5}).
+          transparent_tx_funs         => 5,
+          aux_state_v1                => 5,
+          snapshot_from_aux_handler   => 5}).
 
 %% Get the state machine version the given API behaviour was introduced in.
 %% This is similar to `khepri_machine:api_behaviour_to_machine_version/1' but

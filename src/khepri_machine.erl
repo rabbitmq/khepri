@@ -200,9 +200,10 @@
          get_command_common_args/1,
          maybe_convert_to_action/4,
          set_triggers/2,
-         should_request_snapshot/1,
+         should_request_snapshot_from_machine/1,
          needs_snapshot_after_some_time/1,
-         request_snapshot_based_on_unreleased_command_footprint/1]).
+         request_snapshot_based_on_unreleased_command_footprint/1,
+         take_snaspshot_timestamp/0]).
 -endif.
 
 -compile({no_auto_import, [apply/3]}).
@@ -336,9 +337,6 @@
 -type cached_members_list() :: [node() | node()].
 %% Non-empty list of cluster member nodenames.
 
--type aux_state() :: #khepri_machine_aux{}.
-%% Auxiliary state of this Ra state machine.
-
 -type aux_query() :: {query, query_fun(), khepri:query_options()}.
 %% Query executed through the Ra aux mechanism.
 
@@ -379,7 +377,9 @@
                          extended_trigger |
                          cached_members_list |
                          process_based_keep_while |
-                         transparent_tx_funs.
+                         transparent_tx_funs |
+                         aux_state_v1 |
+                         snapshot_from_aux_handler.
 %% Name of a state machine API behaviour.
 
 -export_type([write_ret/0,
@@ -1799,26 +1799,28 @@ init(InitArgs) ->
     State5 = record_snapshot_timestamp(State4),
     State5.
 
--spec init_aux(StoreId :: khepri:store_id()) -> aux_state().
-%% @private
-
-init_aux(StoreId) ->
-    #khepri_machine_aux{store_id = StoreId}.
+init_aux(StoreId) when ?IS_KHEPRI_STORE_ID(StoreId) ->
+    AuxState = khepri_machine_aux:init(StoreId),
+    AuxState.
 
 -spec handle_aux(RaState, Type, Command, AuxState, IntState) ->
     Ret when
       RaState :: ra_server:ra_state(),
       Type :: {call, ra:from()} | cast,
       Command :: any(),
-      AuxState :: aux_state(),
+      AuxState :: khepri_machine_aux:state(),
       IntState :: ra_aux:internal_state(),
       Ret :: {no_reply, NewAuxState, IntState} |
              {no_reply, NewAuxState, IntState, Effects},
-      NewAuxState :: aux_state(),
+      NewAuxState :: khepri_machine_aux:state(),
       Effects :: ra_machine:effects().
 %% @private
 
-handle_aux(RaState, cast, eval, AuxState, IntState) ->
+handle_aux(RaState, Type, Command, AuxState, IntState) ->
+    AuxState1 = khepri_machine_aux:convert(AuxState, IntState),
+    do_handle_aux(RaState, Type, Command, AuxState1, IntState).
+
+do_handle_aux(RaState, cast, eval, AuxState, IntState) ->
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
     State = ra_aux:machine_state(IntState),
 
@@ -1851,7 +1853,14 @@ handle_aux(RaState, cast, eval, AuxState, IntState) ->
 
     %% We specify the module in this call because a testcase uses `meck' to
     %% override the code of `needs_snapshot_to_fix_timestamp/1'.
-    NeedsTimestampFix = khepri_machine:needs_snapshot_to_fix_timestamp(State),
+    NeedsTimestampFix = (
+      %% If the state machine version reached `snapshot_from_aux_handler', we
+      %% don't need to worry about the old snapshot timestamp issue.
+      not does_api_comply_with(
+            snapshot_from_aux_handler,
+            EffectiveMacVer)
+      andalso
+      khepri_machine:needs_snapshot_to_fix_timestamp(State)),
     SideEffects2 = case NeedsTimestampFix of
                        true ->
                            request_snapshot_to_fix_timestamp(
@@ -1861,19 +1870,19 @@ handle_aux(RaState, cast, eval, AuxState, IntState) ->
                    end,
 
     {no_reply, AuxState1, IntState, SideEffects2};
-handle_aux(
+do_handle_aux(
   _RaState, {call, From},
   {query, _QueryFun, Options} = AuxQuery,
-  #khepri_machine_aux{delayed_aux_queries = DelayedAuxQueries} = AuxState,
-  IntState) ->
+  AuxState, IntState) ->
+    DelayedAuxQueries = khepri_machine_aux:get_delayed_aux_queries(AuxState),
     Condition = maps:get(condition, Options, none),
     DelayedAuxQuery = {AuxQuery, From, Condition},
     DelayedAuxQueries1 = DelayedAuxQueries ++ [DelayedAuxQuery],
-    AuxState1 = AuxState#khepri_machine_aux{
-                  delayed_aux_queries = DelayedAuxQueries1},
+    AuxState1 = khepri_machine_aux:set_delayed_aux_queries(
+                  AuxState, DelayedAuxQueries1),
     AuxState2 = handle_delayed_aux_queries(AuxState1, IntState),
     {no_reply, AuxState2, IntState};
-handle_aux(
+do_handle_aux(
   _RaState, cast,
   #trigger_projection{path = Path,
                       old_props = OldProps,
@@ -1884,7 +1893,7 @@ handle_aux(
 
     khepri_projection:trigger(Projection, Path, OldProps, NewProps),
     {no_reply, AuxState1, IntState};
-handle_aux(
+do_handle_aux(
   _RaState, cast, restore_projections, AuxState, IntState) ->
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
 
@@ -1898,16 +1907,16 @@ handle_aux(
                Projection <- Projections]
       end),
     {no_reply, AuxState1, IntState};
-handle_aux(
+do_handle_aux(
   _RaState, cast, cache_effective_machine_version, AuxState, IntState) ->
-    #khepri_machine_aux{store_id = StoreId} = AuxState,
+    StoreId = khepri_machine_aux:get_store_id(AuxState),
     EffectiveMacVer = ra_aux:effective_machine_version(IntState),
     cache_effective_machine_version(StoreId, EffectiveMacVer),
 
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
 
     {no_reply, AuxState1, IntState};
-handle_aux(
+do_handle_aux(
   _RaState, cast,
   #restore_projection{projection = Projection, pattern = PathPattern},
   AuxState, IntState) ->
@@ -1917,7 +1926,7 @@ handle_aux(
     Tree = get_tree(State),
     ok = restore_projection(Projection, Tree, PathPattern),
     {no_reply, AuxState1, IntState};
-handle_aux(leader, cast, tick, AuxState, IntState) ->
+do_handle_aux(leader, cast, tick, AuxState, IntState) ->
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
     SideEffects0 = [],
     SideEffects1 = handle_irrelevant_triggers(
@@ -1927,13 +1936,13 @@ handle_aux(leader, cast, tick, AuxState, IntState) ->
     SideEffects3 = handle_expired_dedups(AuxState2, IntState, SideEffects2),
 
     {no_reply, AuxState2, IntState, SideEffects3};
-handle_aux(
+do_handle_aux(
   RaState, cast,
   {handle_triggered_actions, TriggeredActions},
-  #khepri_machine_aux{store_id = StoreId} = AuxState,
-  IntState) ->
+  AuxState, IntState) ->
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
 
+    StoreId = khepri_machine_aux:get_store_id(AuxState1),
     Cluster = ra_aux:members_info(IntState),
     TriggeredActions1 = lists:filter(
                           fun
@@ -1955,56 +1964,66 @@ handle_aux(
                           end, TriggeredActions),
     khepri_event_handler:handle_triggered_actions(StoreId, TriggeredActions1),
     {no_reply, AuxState1, IntState};
-handle_aux(
+do_handle_aux(
   _RaState, cast,
   {down, Pid, Reason},
-  #khepri_machine_aux{store_id = StoreId,
-                      maybe_down_procs = MaybeDownProcs} = AuxState,
-  IntState)
-  when not is_map_key(Pid, MaybeDownProcs) ->
+  AuxState, IntState) ->
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
 
-    Node = node(Pid),
-    PossibleMember = {StoreId, Node},
-    Cluster = ra_aux:members_info(IntState),
-    IsMember = maps:is_key(PossibleMember, Cluster),
-    case IsMember of
-        true ->
-            MaybeDownProcs1 = MaybeDownProcs#{Pid => Reason},
-            AuxState2 = AuxState1#khepri_machine_aux{
-                          maybe_down_procs = MaybeDownProcs1},
-            SideEffect = [{monitor, node, Node}],
-            {no_reply, AuxState2, IntState, [SideEffect]};
-        false ->
+    MaybeDownProcs = khepri_machine_aux:get_maybe_down_procs(AuxState1),
+    case MaybeDownProcs of
+        #{Pid := _} ->
+            MaybeDownProcs1 = maps:remove(Pid, MaybeDownProcs),
+            AuxState2 = khepri_machine_aux:set_maybe_down_procs(
+                          AuxState1, MaybeDownProcs1),
             Command = {really_down, Pid, Reason},
             SideEffect = [{append, Command}],
-            {no_reply, AuxState1, IntState, [SideEffect]}
+            {no_reply, AuxState2, IntState, [SideEffect]};
+        _ ->
+            StoreId = khepri_machine_aux:get_store_id(AuxState1),
+            Node = node(Pid),
+            PossibleMember = {StoreId, Node},
+            Cluster = ra_aux:members_info(IntState),
+            IsMember = maps:is_key(PossibleMember, Cluster),
+            case IsMember of
+                true ->
+                    MaybeDownProcs1 = MaybeDownProcs#{Pid => Reason},
+                    AuxState2 = khepri_machine_aux:set_maybe_down_procs(
+                                  AuxState1, MaybeDownProcs1),
+                    SideEffect = [{monitor, node, Node}],
+                    {no_reply, AuxState2, IntState, [SideEffect]};
+                false ->
+                    Command = {really_down, Pid, Reason},
+                    SideEffect = [{append, Command}],
+                    {no_reply, AuxState1, IntState, [SideEffect]}
+            end
     end;
-handle_aux(
+do_handle_aux(
   _RaState, cast,
-  {down, Pid, Reason},
-  #khepri_machine_aux{maybe_down_procs = MaybeDownProcs} = AuxState,
-  IntState)
-  when is_map_key(Pid, MaybeDownProcs) ->
+  {bump_unreleased_command_footprint, CommandSize},
+  AuxState, IntState) ->
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
-
-    MaybeDownProcs1 = maps:remove(Pid, MaybeDownProcs),
-    AuxState2 = AuxState1#khepri_machine_aux{
-                  maybe_down_procs = MaybeDownProcs1},
-    Command = {really_down, Pid, Reason},
-    SideEffect = [{append, Command}],
-    {no_reply, AuxState2, IntState, [SideEffect]};
-handle_aux(_RaState, _Type, _Command, AuxState, IntState) ->
+    AuxState2 = khepri_machine_aux:bump_unreleased_command_footprint(
+                  AuxState1, CommandSize),
+    {AuxState3, SideEffects} = maybe_request_snapshot_from_aux(
+                                 AuxState2, IntState, []),
+    {no_reply, AuxState3, IntState, SideEffects};
+do_handle_aux(_RaState, _Type, _Command, AuxState, IntState) ->
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
     {no_reply, AuxState1, IntState}.
 
-handle_delayed_aux_queries(
-  #khepri_machine_aux{delayed_aux_queries = []} = AuxState,
-  _IntState) ->
+-spec handle_delayed_aux_queries(AuxState, IntState) -> NewAuxState when
+      AuxState :: khepri_machine_aux:state(),
+      IntState :: ra_aux:internal_state(),
+      NewAuxState :: khepri_machine_aux:state().
+
+handle_delayed_aux_queries(AuxState, IntState) ->
+    DelayedAuxQueries = khepri_machine_aux:get_delayed_aux_queries(AuxState),
+    handle_delayed_aux_queries1(DelayedAuxQueries, AuxState, IntState).
+
+handle_delayed_aux_queries1([], AuxState, _IntState) ->
     AuxState;
-handle_delayed_aux_queries(
-  #khepri_machine_aux{delayed_aux_queries = DelayedAuxQueries} = AuxState,
-  IntState) ->
+handle_delayed_aux_queries1(DelayedAuxQueries, AuxState, IntState) ->
     Index = ra_aux:last_applied(IntState),
     Term = ra_aux:current_term(IntState),
     MacVer = ra_aux:effective_machine_version(IntState),
@@ -2015,8 +2034,8 @@ handle_delayed_aux_queries(
     State = ra_aux:machine_state(IntState),
     DelayedAuxQueries2 = eval_delayed_aux_queries_condition(
                            Meta, DelayedAuxQueries, State, []),
-    AuxState1 = AuxState#khepri_machine_aux{
-                  delayed_aux_queries = DelayedAuxQueries2},
+    AuxState1 = khepri_machine_aux:set_delayed_aux_queries(
+                  AuxState, DelayedAuxQueries2),
     AuxState1.
 
 eval_delayed_aux_queries_condition(
@@ -2064,7 +2083,7 @@ handle_expired_dedups(AuxState, IntState, SideEffects) ->
     case ra_aux:effective_machine_version(IntState) of
         EffectiveMacVer
           when EffectiveMacVer >= ?API_BEHAV_MACVER(expire_dedups_from_tick) ->
-            #khepri_machine_aux{store_id = StoreId} = AuxState,
+            StoreId = khepri_machine_aux:get_store_id(AuxState),
             State = ra_aux:machine_state(IntState),
             Timestamp = erlang:system_time(millisecond),
             Dedups = get_dedups(State),
@@ -2106,7 +2125,7 @@ handle_irrelevant_triggers(AuxState, IntState, SideEffects) ->
     %% are still in the cluster at the time of execution. If they are not in
     %% the cluster anymore, we can remove the non-acked emitted triggers from
     %% the machine state because they won't be acked.
-    #khepri_machine_aux{store_id = StoreId} = AuxState,
+    StoreId = khepri_machine_aux:get_store_id(AuxState),
     Cluster = ra_aux:members_info(IntState),
     State = ra_aux:machine_state(IntState),
     EmittedTriggers = get_emitted_triggers(State),
@@ -2129,10 +2148,7 @@ handle_irrelevant_triggers(AuxState, IntState, SideEffects) ->
             [SideEffect | SideEffects]
     end.
 
-handle_down_procs(
-  #khepri_machine_aux{store_id = StoreId,
-                      maybe_down_procs = MaybeDownProcs} = AuxState,
-  IntState, SideEffects) ->
+handle_down_procs(AuxState, IntState, SideEffects) ->
     %% In `maybe_down_procs', we have processes that run on a member of the
     %% cluster and we are waiting for that node to come back up to monitor
     %% these processes again (they are referenced by triggers and/or
@@ -2143,6 +2159,8 @@ handle_down_procs(
     %% node is still part of the cluster. If that's not the case anymore, we
     %% can consider these processes as dead, because it's unlikely that the
     %% node will come back up.
+    StoreId = khepri_machine_aux:get_store_id(AuxState),
+    MaybeDownProcs = khepri_machine_aux:get_maybe_down_procs(AuxState),
     Cluster = ra_aux:members_info(IntState),
     {MaybeDownProcs1,
      SideEffects1} = maps:fold(
@@ -2163,8 +2181,8 @@ handle_down_procs(
                                        {MD1, SE1}
                                end
                        end, {MaybeDownProcs, SideEffects}, MaybeDownProcs),
-    AuxState1 = AuxState#khepri_machine_aux{
-                  maybe_down_procs = MaybeDownProcs1},
+    AuxState1 = khepri_machine_aux:set_maybe_down_procs(
+                  AuxState, MaybeDownProcs1),
     {AuxState1, SideEffects1}.
 
 restore_projection(Projection, Tree, PathPattern) ->
@@ -2480,7 +2498,8 @@ do_apply(
     index := RaftIndex} = Meta,
   #request_snapshot{args = #request_snapshot_v1{reason = Reason}} = Command,
   State) when MacVer >= ?API_BEHAV_MACVER(request_snapshot) ->
-    {State1, SideEffects} = release_cursor(State, RaftIndex, Reason, []),
+    {State1, SideEffects} = release_cursor_from_machine(
+                              State, RaftIndex, Reason, []),
     Ret = {State1, ok, SideEffects},
     post_apply(Ret, Meta, Command);
 do_apply(
@@ -2753,12 +2772,13 @@ normalize_event_filter(#evf_process{} = EventFilter) ->
 post_apply({State, Result}, Meta, Command) ->
     post_apply({State, Result, []}, Meta, Command);
 post_apply({State, Result, SideEffects}, Meta, Command) ->
-    State1 = bump_unreleased_command_footprint(State, Command),
+    {State1, SideEffects1} = bump_unreleased_command_footprint(
+                               State, SideEffects, Command, Meta),
     {State2, SideEffects2} = bump_applied_command_count(
-                               State1, SideEffects, Meta),
+                               State1, SideEffects1, Meta),
     {State3, SideEffects3} = drop_expired_dedups(
                                State2, SideEffects2, Meta),
-    {State4, SideEffects4} = maybe_request_snapshot(
+    {State4, SideEffects4} = maybe_request_snapshot_from_machine(
                                State3, SideEffects3, Meta),
     {State4, Result, lists:reverse(SideEffects4)}.
 
@@ -2771,39 +2791,60 @@ post_apply({State, Result, SideEffects}, Meta, Command) ->
       NewSideEffects :: ra_machine:effects().
 %% @private
 
-bump_applied_command_count(State, SideEffects, _Meta) ->
-    Metrics = get_metrics(State),
-    AppliedCmdCount0 = maps:get(applied_command_count, Metrics, 0),
-    AppliedCmdCount = AppliedCmdCount0 + 1,
-    Metrics1 = Metrics#{applied_command_count => AppliedCmdCount},
-    State1 = set_metrics(State, Metrics1),
-    {State1, SideEffects}.
+bump_applied_command_count(State, SideEffects, #{machine_version := MacVer}) ->
+    case does_api_comply_with(snapshot_from_aux_handler, MacVer) of
+        true ->
+            {State, SideEffects};
+        false ->
+            Metrics = get_metrics(State),
+            AppliedCmdCount0 = maps:get(applied_command_count, Metrics, 0),
+            AppliedCmdCount = AppliedCmdCount0 + 1,
+            Metrics1 = Metrics#{applied_command_count => AppliedCmdCount},
+            State1 = set_metrics(State, Metrics1),
+            {State1, SideEffects}
+    end.
 
--spec bump_unreleased_command_footprint(State, Command) -> NewState when
+-spec bump_unreleased_command_footprint(State, SideEffects, Command, Meta) ->
+    {NewState, NewSideEffects} when
       State :: khepri_machine:state(),
+      SideEffects :: ra_machine:effects(),
       Command :: khepri_machine:command() |
                  khepri_machine:old_command() |
                  ra_machine:builtin_command(),
-      NewState :: khepri_machine:state().
+      Meta :: ra_machine:command_meta_data(),
+      NewState :: khepri_machine:state(),
+      NewSideEffects :: ra_machine:effects().
 %% @doc Bump the unreleased command footprint from the command size, present in
 %% the command common arguments.
 %%
 %% @private.
 
-bump_unreleased_command_footprint(State, Command) ->
+bump_unreleased_command_footprint(State, SideEffects, Command, Meta) ->
     case get_command_common_args(Command) of
         #common_v1{command_size = CommandSize}
           when is_integer(CommandSize) andalso CommandSize >= 0 ->
+            bump_unreleased_command_footprint1(
+              State, SideEffects, CommandSize, Meta);
+        none ->
+            {State, SideEffects};
+        undefined ->
+            {State, SideEffects}
+    end.
+
+bump_unreleased_command_footprint1(
+  State, SideEffects, CommandSize, #{machine_version := MacVer}) ->
+    case does_api_comply_with(snapshot_from_aux_handler, MacVer) of
+        true ->
+            SideEffect = {aux, {bump_unreleased_command_footprint, CommandSize}},
+            SideEffects1 = [SideEffect | SideEffects],
+            {State, SideEffects1};
+        false ->
             Metrics = get_metrics(State),
             Footprint = maps:get(unreleased_command_footprint, Metrics, 0),
             Footprint1 = Footprint + CommandSize,
             Metrics1 = Metrics#{unreleased_command_footprint => Footprint1},
             State1 = set_metrics(State, Metrics1),
-            State1;
-        none ->
-            State;
-        undefined ->
-            State
+            {State1, SideEffects}
     end.
 
 reset_metrics(State) ->
@@ -4335,7 +4376,8 @@ convert_state1(State, 3, 4) ->
     State3 = set_triggers(State2, Triggers1),
     State3;
 convert_state1(State, 4, 5) ->
-    State.
+    State1 = reset_metrics(State),
+    State1.
 
 trigger_v1_to_v2(#{sproc := StoredProcPath} = Trigger) ->
     Trigger1 = Trigger#{action => {sproc, StoredProcPath},
@@ -4534,18 +4576,26 @@ trigger_projection(Projection, new, Path, NewProps, OldProps) ->
     khepri_projection:trigger(Projection, Path, OldProps, NewProps).
 
 %% -------------------------------------------------------------------
-%% Snapshot management.
+%% Snapshot management
+%% (from state machine; unused with machine version >= 5).
 %% -------------------------------------------------------------------
 
-maybe_request_snapshot(State, SideEffects, #{index := RaftIndex}) ->
-    case should_request_snapshot(State) of
-        false ->
+maybe_request_snapshot_from_machine(
+  State, SideEffects, #{machine_version := MacVer, index := RaftIndex}) ->
+    case does_api_comply_with(snapshot_from_aux_handler, MacVer) of
+        true ->
             {State, SideEffects};
-        {true, Reason} ->
-            release_cursor(State, RaftIndex, Reason, SideEffects)
+        false ->
+            case should_request_snapshot_from_machine(State) of
+                false ->
+                    {State, SideEffects};
+                {true, Reason} ->
+                    release_cursor_from_machine(
+                      State, RaftIndex, Reason, SideEffects)
+            end
     end.
 
-should_request_snapshot(State) ->
+should_request_snapshot_from_machine(State) ->
     maybe
         continue ?= needs_snapshot_after_some_time(State),
         continue ?= request_snapshot_based_on_unreleased_command_footprint(
@@ -4615,9 +4665,9 @@ request_snapshot_based_on_applied_command_count(State) ->
             {true, Reason}
     end.
 
-release_cursor(State, RaftIndex, Reason, SideEffects) ->
+release_cursor_from_machine(State, RaftIndex, Reason, SideEffects) ->
     ?LOG_DEBUG(
-       "Move release cursor, reason: ~ts",
+       "Move release cursor from state machine, reason: ~ts",
        [Reason],
        #{domain => [khepri, ra_machine]}),
     State1 = reset_metrics(State),
@@ -4701,3 +4751,97 @@ do_request_snapshot_to_fix_timestamp_locked(StoreId) ->
         false ->
             ok
     end.
+
+%% -------------------------------------------------------------------
+%% Snapshot management
+%% (from aux handler; used with machine version >= 5).
+%% -------------------------------------------------------------------
+
+maybe_request_snapshot_from_aux(AuxState, IntState, SideEffects) ->
+    EffectiveMacVer = ra_aux:effective_machine_version(IntState),
+    case does_api_comply_with(snapshot_from_aux_handler, EffectiveMacVer) of
+        true ->
+            Now = take_snaspshot_timestamp(),
+            case should_request_snapshot_from_aux(AuxState, IntState, Now) of
+                false ->
+                    {AuxState, SideEffects};
+                {true, Reason} ->
+                    release_cursor_from_aux(
+                      AuxState, IntState, SideEffects, Now, Reason)
+            end;
+        false ->
+            {AuxState, SideEffects}
+    end.
+
+should_request_snapshot_from_aux(AuxState, IntState, Now) ->
+    maybe
+        continue ?= permits_snapshot_after_some_time(AuxState, IntState, Now),
+        continue ?= wants_snapshot_based_on_unreleased_command_footprint(
+                      AuxState, IntState),
+        false
+    end.
+
+take_snaspshot_timestamp() ->
+    erlang:system_time(second).
+
+permits_snapshot_after_some_time(AuxState, IntState, Now) ->
+    EffectiveMacVer = ra_aux:effective_machine_version(IntState),
+    ?assert(does_api_comply_with(snapshot_from_aux_handler, EffectiveMacVer)),
+
+    Last = khepri_machine_aux:get_last_snapshot_request_timestamp(AuxState),
+    if
+        is_integer(Last) ->
+            ?assert(Now >= Last),
+
+            State = ra_aux:machine_state(IntState),
+            TimeInterval = get_snapshot_time_interval(State),
+            case Now - Last < TimeInterval of
+                true ->
+                    false;
+                false ->
+                    %% The time since the last snapshot is long enough. We
+                    %% still defer the decision to the functions that follows,
+                    %% to not just take a snapshot every `TimeInterval' just
+                    %% for the sake of it.
+                    continue
+            end;
+        true ->
+            ?assertEqual(undefined, Last),
+            continue
+    end.
+
+wants_snapshot_based_on_unreleased_command_footprint(AuxState, IntState) ->
+    EffectiveMacVer = ra_aux:effective_machine_version(IntState),
+    ?assert(does_api_comply_with(snapshot_from_aux_handler, EffectiveMacVer)),
+
+    State = ra_aux:machine_state(IntState),
+    Threshold = get_unreleased_command_footprint_threshold(State),
+    Footprint = khepri_machine_aux:get_unreleased_command_footprint(AuxState),
+    ?assert(is_integer(Footprint)),
+    case Footprint < Threshold of
+        true ->
+            continue;
+        false ->
+            Reason = io_lib:format(
+                       "unreleased command footprint (~b bytes) >= "
+                       "threshold (~b bytes)",
+                       [Footprint, Threshold]),
+            {true, Reason}
+    end.
+
+release_cursor_from_aux(AuxState, IntState, SideEffects, Now, Reason) ->
+    ?LOG_DEBUG(
+       "Move release cursor from aux handler, reason: ~ts",
+       [Reason],
+       #{domain => [khepri, ra_machine]}),
+    AuxState1 = khepri_machine_aux:set_last_snapshot_request_timestamp(
+                  AuxState, Now),
+    AuxState2 = khepri_machine_aux:reset_unreleased_command_footprint(
+                  AuxState1),
+
+    RaftIndex = ra_aux:last_applied(IntState),
+    State = ra_aux:machine_state(IntState),
+    ReleaseCursor = {release_cursor, RaftIndex, State},
+    SideEffects1 = [ReleaseCursor | SideEffects],
+
+    {AuxState2, SideEffects1}.

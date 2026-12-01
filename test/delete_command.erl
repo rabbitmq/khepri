@@ -25,9 +25,6 @@ delete_non_existing_node_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S1)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual({ok, #{}}, Ret).
 
 delete_non_existing_node_under_non_existing_parent_test() ->
@@ -38,9 +35,6 @@ delete_non_existing_node_under_non_existing_parent_test() ->
     ?assertEqual(
       khepri_machine:get_root(S0),
       khepri_machine:get_root(S1)),
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
     ?assertEqual({ok, #{}}, Ret).
 
 delete_existing_node_with_data_test() ->
@@ -311,41 +305,53 @@ delete_many_nodes_at_once_test() ->
                                    delete_reason => explicit}}}, Ret).
 
 delete_command_bumps_applied_command_count_test() ->
-    Commands = [#delete{path = [foo]}],
-    S0 = khepri_machine:init(#{store_id => ?FUNCTION_NAME,
-                               member => khepri_cluster:this_member(
-                                           ?FUNCTION_NAME),
-                               snapshot_interval => 3,
-                               commands => Commands}),
+    MacVer = maps:get(snapshot_from_aux_handler, ?API_BEHAV_MACVER_MAP) - 1,
+    meck:new(khepri_machine, [passthrough]),
+    meck:expect(khepri_machine, version, fun() -> MacVer end),
+    meck:validate(khepri_machine),
 
-    ?assertMatch(
-       Metrics1
-         when not is_map_key(applied_command_count, Metrics1) andalso
-              not is_map_key(unreleased_command_footprint, Metrics1),
-       khepri_machine:get_metrics(S0)),
+    try
+        Commands = [#delete{path = [foo]}],
+        S0 = khepri_machine:init(#{store_id => ?FUNCTION_NAME,
+                                   member => khepri_cluster:this_member(
+                                               ?FUNCTION_NAME),
+                                   snapshot_interval => 3,
+                                   commands => Commands}),
 
-    Command1 = #delete{path = [bar]},
-    {S1, _, _SE1} = khepri_machine:apply(?META, Command1, S0),
+        ?assertMatch(
+           Metrics1
+             when not is_map_key(applied_command_count, Metrics1) andalso
+                  not is_map_key(unreleased_command_footprint, Metrics1),
+           khepri_machine:get_metrics(S0)),
 
-    ?assertMatch(
-       #{applied_command_count := 1},
-       khepri_machine:get_metrics(S1)),
+        Command1 = #delete{path = [bar]},
+        {S1, _, _SE1} = khepri_machine:apply(?META, Command1, S0),
 
-    Command2 = #delete{path = [baz]},
-    {S2, _, _SE2} = khepri_machine:apply(?META, Command2, S1),
+        ?assertMatch(
+           #{applied_command_count := 1},
+           khepri_machine:get_metrics(S1)),
 
-    ?assertMatch(
-       #{applied_command_count := 2},
-       khepri_machine:get_metrics(S2)),
+        Command2 = #delete{path = [baz]},
+        {S2, _, _SE2} = khepri_machine:apply(?META, Command2, S1),
 
-    Command3 = #delete{path = [qux]},
-    Meta = ?META,
-    {S3, _, SE3} = khepri_machine:apply(Meta, Command3, S2),
+        ?assertMatch(
+           #{applied_command_count := 2},
+           khepri_machine:get_metrics(S2)),
 
-    ?assertMatch(
-       Metrics2
-         when not is_map_key(applied_command_count, Metrics2) andalso
-              not is_map_key(unreleased_command_footprint, Metrics2),
-       khepri_machine:get_metrics(S3)),
-    ?assertEqual([{release_cursor, maps:get(index, Meta),
-                   khepri_machine:reset_metrics(S3)}], SE3).
+        Command3 = #delete{path = [qux]},
+        Meta = ?META,
+        {S3, _, SE3} = khepri_machine:apply(Meta, Command3, S2),
+
+        ?assertMatch(
+           Metrics2
+             when not is_map_key(applied_command_count, Metrics2) andalso
+                  not is_map_key(unreleased_command_footprint, Metrics2),
+           khepri_machine:get_metrics(S3)),
+        ?assert(
+           lists:member(
+             {release_cursor, maps:get(index, Meta),
+              khepri_machine:reset_metrics(S3)},
+             SE3))
+    after
+        meck:unload(khepri_machine)
+    end.
