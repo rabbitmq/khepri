@@ -1338,14 +1338,18 @@ set_default_options(StoreId, Options) ->
 %% @private
 
 process_command(StoreId, Command, Options) ->
-    Command1 = compute_command_size(Command),
+    %% The command may contain sub-binaries that will end up in the tree. We
+    %% copy them here, in the caller, to keep this work out of the state
+    %% machine. See `khepri_utils:copy_sub_binaries/1'.
+    Command1 = khepri_utils:copy_sub_binaries(Command),
+    Command2 = compute_command_size(Command1),
     CommandType = select_command_type(Options),
     case CommandType of
         sync ->
-            process_sync_command(StoreId, Command1, Options);
+            process_sync_command(StoreId, Command2, Options);
         {async, Correlation, Priority} ->
             process_async_command(
-              StoreId, Command1, Correlation, Priority)
+              StoreId, Command2, Correlation, Priority)
     end.
 
 process_sync_command(

@@ -452,3 +452,30 @@ options_are_correctly_filtered_in_auto_txs_test_() ->
       ?_assertEqual(
          {ok, foo_value},
          khepri:get(?FUNCTION_NAME, [foo]))]}.
+
+sub_binaries_in_path_and_payload_are_copied_test_() ->
+    %% Sub-binaries larger than 64 bytes reference their parent binary.
+    Parent = binary:copy(<<"a">>, 65536),
+    Name = binary:part(Parent, 0, 80),
+    Value = binary:part(Parent, 80, 100),
+    {setup,
+     fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
+     fun(Priv) -> test_ra_server_helpers:cleanup(Priv) end,
+     [?_assertEqual(
+         ok,
+         begin
+             Fun = fun() ->
+                           khepri_tx:put([foo, Name], Value)
+                   end,
+             khepri:transaction(?FUNCTION_NAME, Fun, rw)
+         end),
+      ?_test(
+         begin
+             {ok, NodesData} = khepri:get_many(
+                                 ?FUNCTION_NAME,
+                                 [foo, ?KHEPRI_WILDCARD_STAR]),
+             ?assertEqual(#{[foo, Name] => Value}, NodesData),
+             [{[foo, StoredName], StoredValue}] = maps:to_list(NodesData),
+             ?assertEqual(80, binary:referenced_byte_size(StoredName)),
+             ?assertEqual(100, binary:referenced_byte_size(StoredValue))
+         end)]}.

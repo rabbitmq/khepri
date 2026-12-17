@@ -15,6 +15,11 @@
 -include("src/khepri_payload.hrl").
 -include("test/helpers.hrl").
 
+%% These tests build improper lists on purpose.
+-dialyzer({no_improper_lists,
+           [sub_binaries_in_path_and_payload_are_copied_test_/0,
+            terms_without_sub_binaries_are_not_copied_test/0]}).
+
 create_non_existing_node_test_() ->
     {setup,
      fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
@@ -275,3 +280,63 @@ invalid_compare_and_swap_call_test_() ->
             #{path := _}),
          khepri:compare_and_swap(
            ?FUNCTION_NAME, [?KHEPRI_WILDCARD_STAR], foo_value1, foo_value2))]}.
+
+sub_binaries_in_path_and_payload_are_copied_test_() ->
+    %% Sub-binaries larger than 64 bytes reference their parent binary.
+    Parent = binary:copy(<<"a">>, 65536),
+    Name = binary:part(Parent, 0, 80),
+    Value = binary:part(Parent, 80, 100),
+    Data = #{Name => {Value, [Name | Value]}},
+    {setup,
+     fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
+     fun(Priv) -> test_ra_server_helpers:cleanup(Priv) end,
+     [?_assertEqual(65536, binary:referenced_byte_size(Name)),
+      ?_assertEqual(65536, binary:referenced_byte_size(Value)),
+      ?_assertEqual(
+         ok,
+         khepri:put(?FUNCTION_NAME, [foo, Name], Data)),
+      ?_test(
+         begin
+             {ok, NodesData} = khepri:get_many(
+                                 ?FUNCTION_NAME,
+                                 [foo, ?KHEPRI_WILDCARD_STAR]),
+             ?assertEqual(#{[foo, Name] => Data}, NodesData),
+             [{[foo, StoredName], StoredData}] = maps:to_list(NodesData),
+             [{StoredKey, {StoredValue1, [StoredName1 | StoredValue2]}}] =
+             maps:to_list(StoredData),
+             ?assertEqual(80, binary:referenced_byte_size(StoredName)),
+             ?assertEqual(80, binary:referenced_byte_size(StoredKey)),
+             ?assertEqual(100, binary:referenced_byte_size(StoredValue1)),
+             ?assertEqual(80, binary:referenced_byte_size(StoredName1)),
+             ?assertEqual(100, binary:referenced_byte_size(StoredValue2))
+         end)]}.
+
+sub_binaries_in_keep_while_conds_are_copied_test_() ->
+    Parent = binary:copy(<<"a">>, 65536),
+    Name = binary:part(Parent, 0, 80),
+    KeepWhile = #{[Name] => #if_node_exists{exists = true}},
+    {setup,
+     fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
+     fun(Priv) -> test_ra_server_helpers:cleanup(Priv) end,
+     [?_assertEqual(65536, binary:referenced_byte_size(Name)),
+      ?_assertEqual(
+         ok,
+         khepri:put(?FUNCTION_NAME, [binary:copy(Name)], foo_value)),
+      ?_assertEqual(
+         ok,
+         khepri:put(
+           ?FUNCTION_NAME, [baz], baz_value, #{keep_while => KeepWhile})),
+      ?_test(
+         begin
+             {ok, KeepWhileConds} =
+             khepri_machine:get_keep_while_conds_state(?FUNCTION_NAME, #{}),
+             ?assertEqual(#{[baz] => KeepWhile}, KeepWhileConds),
+             #{[baz] := StoredKeepWhile} = KeepWhileConds,
+             [[StoredName]] = maps:keys(StoredKeepWhile),
+             ?assertEqual(80, binary:referenced_byte_size(StoredName))
+         end)]}.
+
+terms_without_sub_binaries_are_not_copied_test() ->
+    Parent = binary:copy(<<"a">>, 65536),
+    Term = {Parent, [binary:copy(<<"b">>, 100) | <<"c">>], #{key => value}},
+    ?assert(erts_debug:same(Term, khepri_utils:copy_sub_binaries(Term))).

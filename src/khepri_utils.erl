@@ -28,7 +28,9 @@
          should_process_module/1,
          init_list_of_modules_to_skip/0,
          clear_list_of_modules_to_skip/0,
-         format_exception/4]).
+         format_exception/4,
+
+         copy_sub_binaries/1]).
 
 %% khepri:get_root/1 is unexported when compiled without `-DTEST'.
 -dialyzer(no_missing_calls).
@@ -283,3 +285,143 @@ clear_list_of_modules_to_skip() ->
 
 format_exception(Class, Reason, Stacktrace, Options) ->
     erl_error:format_exception(Class, Reason, Stacktrace, Options).
+
+%% -------------------------------------------------------------------
+%% Sub-binaries handling.
+%% -------------------------------------------------------------------
+
+-spec copy_sub_binaries(Term) -> Term when
+      Term :: term().
+%% @doc Copies the sub-binaries found in the given term.
+%%
+%% A sub-binary larger than 64 bytes keeps a reference to the entire binary
+%% it was extracted from. Therefore, if we store such a sub-binary, the
+%% parent binary can't be garbage-collected and the memory is never released
+%% for the lifetime of the stored term.
+%%
+%% The term is walked through lists, tuples and maps and each sub-binary is
+%% replaced by a copy. Equal sub-binaries share a single copy within this
+%% call. Parts of the term which contain no sub-binaries are reused as is.
+%% If there are no sub-binaries at all, the term is returned unmodified.
+
+copy_sub_binaries(Term) ->
+    copied_or_original(copy_sub_binaries1(Term, #{}), Term).
+
+%% Only return the updated cache when a replacement was made, so scanning
+%% unchanged elements doesn't allocate a result tuple for each one.
+copy_sub_binaries1(Binary, _Copies)
+  when is_binary(Binary) andalso byte_size(Binary) =< 64 ->
+    %% Since Erlang/OTP 27, binaries of 64 bytes or less are always heap
+    %% binaries, never sub-binaries, even when extracted from a larger
+    %% binary. They don't need to be checked.
+    %%
+    %% Note that with Erlang/OTP 27, `binary:referenced_byte_size/1'
+    %% returns the size in bits for these binaries, not in bytes. They
+    %% would be considered sub-binaries and copied.
+    unchanged;
+copy_sub_binaries1(Binary, Copies) when is_binary(Binary) ->
+    case binary:referenced_byte_size(Binary) > byte_size(Binary) of
+        true ->
+            case Copies of
+                #{Binary := Copy} ->
+                    {copied, Copy, Copies};
+                _ ->
+                    %% Use the detached copy as the key too, so the cache
+                    %% itself doesn't retain the parent binary.
+                    Copy = binary:copy(Binary),
+                    {copied, Copy, Copies#{Copy => Copy}}
+            end;
+        false ->
+            unchanged
+    end;
+copy_sub_binaries1([_ | _] = List, Copies) ->
+    copy_sub_binaries_in_list(List, List, 0, [], Copies);
+copy_sub_binaries1(Tuple, Copies) when is_tuple(Tuple) ->
+    copy_sub_binaries_in_tuple(Tuple, tuple_size(Tuple), [], Copies);
+copy_sub_binaries1(Map, Copies) when is_map(Map) ->
+    maps:fold(
+      fun(Key, Value, Ret) ->
+              Copies1 = updated_copies(Ret, Copies),
+              KeyRet = copy_sub_binaries1(Key, Copies1),
+              Copies2 = updated_copies(KeyRet, Copies1),
+              ValueRet = copy_sub_binaries1(Value, Copies2),
+              case {KeyRet, ValueRet} of
+                  {unchanged, unchanged} ->
+                      Ret;
+                  _ ->
+                      Key1 = copied_or_original(KeyRet, Key),
+                      Value1 = copied_or_original(ValueRet, Value),
+                      %% The key must be removed first: updating the value of
+                      %% an existing key can keep the original key (it does
+                      %% with small maps), even if the new key is a copy.
+                      Map1 = copied_or_original(Ret, Map),
+                      Map2 = maps:remove(Key, Map1),
+                      Copies3 = updated_copies(ValueRet, Copies2),
+                      {copied, Map2#{Key1 => Value1}, Copies3}
+              end
+      end, unchanged, Map);
+copy_sub_binaries1(_Term, _Copies) ->
+    unchanged.
+
+%% Count unchanged elements since the last replacement. Only add them to
+%% the reversed prefix if another replacement follows. This lets us share
+%% the entire unchanged suffix, including an improper tail.
+copy_sub_binaries_in_list([Head | Tail], Start, Count, Acc, Copies) ->
+    case copy_sub_binaries1(Head, Copies) of
+        unchanged ->
+            copy_sub_binaries_in_list(Tail, Start, Count + 1, Acc, Copies);
+        {copied, Head1, Copies1} ->
+            Acc1 = [Head1 | reverse_prefix(Start, Count, Acc)],
+            copy_sub_binaries_in_list(Tail, Tail, 0, Acc1, Copies1)
+    end;
+copy_sub_binaries_in_list(Tail, Start, Count, Acc, Copies) ->
+    case copy_sub_binaries1(Tail, Copies) of
+        unchanged when Acc =:= [] ->
+            unchanged;
+        unchanged ->
+            {copied, lists:reverse(Acc, Start), Copies};
+        {copied, Tail1, Copies1} ->
+            Acc1 = reverse_prefix(Start, Count, Acc),
+            {copied, lists:reverse(Acc1, Tail1), Copies1}
+    end.
+
+reverse_prefix(_List, 0, Acc) ->
+    Acc;
+reverse_prefix([Head | Tail], Count, Acc) ->
+    reverse_prefix(Tail, Count - 1, [Head | Acc]).
+
+%% Scan backwards so we can build the element list in order. Start
+%% collecting elements at the first replacement and rebuild just once.
+copy_sub_binaries_in_tuple(_Tuple, 0, [], _Copies) ->
+    unchanged;
+copy_sub_binaries_in_tuple(_Tuple, 0, Acc, Copies) ->
+    {copied, list_to_tuple(Acc), Copies};
+copy_sub_binaries_in_tuple(Tuple, Index, Acc, Copies) ->
+    Element = element(Index, Tuple),
+    case copy_sub_binaries1(Element, Copies) of
+        unchanged when Acc =:= [] ->
+            copy_sub_binaries_in_tuple(Tuple, Index - 1, [], Copies);
+        unchanged ->
+            copy_sub_binaries_in_tuple(
+              Tuple, Index - 1, [Element | Acc], Copies);
+        {copied, Element1, Copies1} ->
+            Suffix = case Acc of
+                         [] ->
+                             tuple_suffix(Tuple, tuple_size(Tuple), Index, []);
+                         _ ->
+                             Acc
+                     end,
+            copy_sub_binaries_in_tuple(
+              Tuple, Index - 1, [Element1 | Suffix], Copies1)
+    end.
+
+tuple_suffix(_Tuple, Index, Index, Acc) ->
+    Acc;
+tuple_suffix(Tuple, Index, Stop, Acc) ->
+    tuple_suffix(Tuple, Index - 1, Stop, [element(Index, Tuple) | Acc]).
+
+copied_or_original({copied, Copy, _Copies}, _Original) -> Copy;
+copied_or_original(unchanged, Original)                -> Original.
+
+updated_copies({copied, _Copy, Copies}, _Original) -> Copies;
+updated_copies(unchanged, Original)                -> Original.
