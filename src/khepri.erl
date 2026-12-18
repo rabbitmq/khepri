@@ -232,13 +232,14 @@
                         {ra_server:command_correlation(),
                          ra_server:command_priority()}.
 %% Option to indicate if the command should be synchronous or asynchronous.
+%% The default priority for asynchronous commands is `normal'.
 %%
 %% Values are:
 %% <ul>
 %% <li>`true' to perform an asynchronous command without a correlation
 %% ID.</li>
 %% <li>`false' to perform a synchronous command.</li>
-%% <li>A correlation ID to perform an asynchronous low-priority command with
+%% <li>A correlation ID to perform an asynchronous command with
 %% that correlation ID.</li>
 %% <li>A priority to perform an asynchronous command with the specified
 %% priority but without a correlation ID.</li>
