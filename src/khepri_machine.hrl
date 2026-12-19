@@ -10,7 +10,8 @@
 
 -record(khepri_machine_aux,
         {store_id :: khepri:store_id(),
-         delayed_aux_queries = [] :: [khepri_machine:delayed_aux_query()],
+         delayed_aux_queries = gb_trees:empty() ::
+           khepri_machine:delayed_aux_queries(),
          maybe_down_procs = #{}}).
 
 %% The current/latest version of the state machine is defined in this macro

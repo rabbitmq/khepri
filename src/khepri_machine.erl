@@ -332,10 +332,12 @@
 -type aux_query() :: {query, query_fun(), khepri:query_options()}.
 %% Query executed through the Ra aux mechanism.
 
--type delayed_aux_query() :: {aux_query(),
-                              gen_statem:from(),
-                              ra:query_condition() | none}.
-%% Aux query that is delayed until a condition is met.
+-type delayed_aux_queries() :: gb_trees:tree({Term :: non_neg_integer(),
+                                              ra:index(),
+                                              gen_statem:from()},
+                                             aux_query()).
+%% Aux queries that are delayed until their `{applied, {Index, Term}}'
+%% condition is met, sorted by term and index.
 
 -type query_fun() :: fun((state()) -> any()) |
                      fun((ra_machine:command_meta_data(), state()) -> any()).
@@ -392,7 +394,7 @@
               api_behaviour/0,
               command/0,
               old_command/0,
-              delayed_aux_query/0]).
+              delayed_aux_queries/0]).
 
 -define(PROJECTION_PROPS_TO_RETURN, [payload_version,
                                      child_list_version,
@@ -1472,10 +1474,15 @@ select_command_type(#{async := {Correlation, Priority}})
 %%
 %% @private
 
-process_query(StoreId, QueryFun, #{condition := _} = Options) ->
+process_query(
+  StoreId, QueryFun, #{condition := {applied, {Index, Term}}} = Options)
+  when is_integer(Index) andalso Index >= 0 andalso
+       is_integer(Term) andalso Term >= 0 ->
     %% `condition' takes precedence over `favor'.
     Options1 = maps:remove(favor, Options),
     process_query1(StoreId, QueryFun, Options1);
+process_query(_StoreId, _QueryFun, #{condition := Condition}) ->
+    ?khepri_misuse(invalid_query_condition, #{condition => Condition});
 process_query(StoreId, QueryFun, Options) ->
     Favor = maps:get(favor, Options, low_latency),
     case Favor of
@@ -1541,7 +1548,8 @@ add_applied_condition1(StoreId, Options, Timeout) ->
             QueryFun = fun erlang:is_integer/1,
             sending_query_locally(StoreId),
             LocalServerId = {StoreId, node()},
-            Ret = ra:local_query(LocalServerId, QueryFun, Options),
+            Ret = ra:local_query(
+                    LocalServerId, QueryFun, Options#{timeout => Timeout}),
             case Ret of
                 {ok, {_RaIdxTerm, false}, _NewLeaderId} ->
                     NewTimeout = khepri_utils:end_timeout_window(Timeout, T0),
@@ -1564,7 +1572,14 @@ add_applied_condition2(StoreId, Options, Timeout) ->
             %% If the leader is unknown, executing a preliminary query should
             %% tell us who the leader is.
             ask_fence_preliminary_query(StoreId),
-            add_applied_condition1(StoreId, Options, Timeout)
+            NewTimeout = khepri_utils:sleep(
+                           ?TRANSIENT_ERROR_RETRY_INTERVAL, Timeout),
+            case NewTimeout of
+                0 ->
+                    {error, timeout};
+                _ ->
+                    add_applied_condition1(StoreId, Options, NewTimeout)
+            end
     end.
 
 add_applied_condition3(StoreId, Options, LeaderId, Timeout) ->
@@ -1827,11 +1842,21 @@ handle_aux(
   {query, _QueryFun, Options} = AuxQuery,
   #khepri_machine_aux{delayed_aux_queries = DelayedAuxQueries} = AuxState,
   IntState) ->
-    Condition = maps:get(condition, Options, none),
-    DelayedAuxQuery = {AuxQuery, From, Condition},
-    DelayedAuxQueries1 = DelayedAuxQueries ++ [DelayedAuxQuery],
-    AuxState1 = AuxState#khepri_machine_aux{
-                  delayed_aux_queries = DelayedAuxQueries1},
+    AuxState1 = case maps:get(condition, Options, none) of
+                    {applied, {TargetIndex, TargetTerm}} ->
+                        Key = {TargetTerm, TargetIndex, From},
+                        DelayedAuxQueries1 = gb_trees:insert(
+                                               Key, AuxQuery,
+                                               DelayedAuxQueries),
+                        AuxState#khepri_machine_aux{
+                          delayed_aux_queries = DelayedAuxQueries1};
+                    none ->
+                        Meta = aux_query_meta(IntState),
+                        State = ra_aux:machine_state(IntState),
+                        perform_aux_query(
+                          Meta#{from => From}, AuxQuery, State),
+                        AuxState
+                end,
     AuxState2 = handle_delayed_aux_queries(AuxState1, IntState),
     {no_reply, AuxState2, IntState};
 handle_aux(
@@ -1966,53 +1991,46 @@ handle_aux(_RaState, _Type, _Command, AuxState, IntState) ->
     {no_reply, AuxState1, IntState}.
 
 handle_delayed_aux_queries(
-  #khepri_machine_aux{delayed_aux_queries = []} = AuxState,
-  _IntState) ->
-    AuxState;
-handle_delayed_aux_queries(
   #khepri_machine_aux{delayed_aux_queries = DelayedAuxQueries} = AuxState,
   IntState) ->
-    Index = ra_aux:last_applied(IntState),
-    Term = ra_aux:current_term(IntState),
-    MacVer = ra_aux:effective_machine_version(IntState),
-    Meta = #{system_time => erlang:system_time(millisecond),
-             index => Index,
-             term => Term,
-             machine_version => MacVer},
-    State = ra_aux:machine_state(IntState),
-    DelayedAuxQueries2 = eval_delayed_aux_queries_condition(
-                           Meta, DelayedAuxQueries, State, []),
-    AuxState1 = AuxState#khepri_machine_aux{
-                  delayed_aux_queries = DelayedAuxQueries2},
-    AuxState1.
+    case gb_trees:is_empty(DelayedAuxQueries) of
+        true ->
+            AuxState;
+        false ->
+            Meta = aux_query_meta(IntState),
+            State = ra_aux:machine_state(IntState),
+            DelayedAuxQueries1 = perform_ready_aux_queries(
+                                   Meta, DelayedAuxQueries, State),
+            AuxState#khepri_machine_aux{
+              delayed_aux_queries = DelayedAuxQueries1}
+    end.
 
-eval_delayed_aux_queries_condition(
-  Meta,
-  [{AuxQuery, From, none} | Rest],
-  State, Acc) ->
-    Meta1 = Meta#{from => From},
-    perform_delayed_aux_query(Meta1, AuxQuery, State),
-    eval_delayed_aux_queries_condition(Meta, Rest, State, Acc);
-eval_delayed_aux_queries_condition(
-  #{index := Index, term := Term} = Meta,
-  [{AuxQuery, From, {applied, {TargetIndex, TargetTerm}}} | Rest],
-  State, Acc)
-  when (Term =:= TargetTerm andalso Index >= TargetIndex) orelse
-       Term > TargetTerm ->
-    Meta1 = Meta#{from => From},
-    perform_delayed_aux_query(Meta1, AuxQuery, State),
-    eval_delayed_aux_queries_condition(Meta, Rest, State, Acc);
-eval_delayed_aux_queries_condition(
-  Meta,
-  [DelayedAuxQuery | Rest],
-  State, Acc) ->
-    Acc1 = [DelayedAuxQuery | Acc],
-    eval_delayed_aux_queries_condition(Meta, Rest, State, Acc1);
-eval_delayed_aux_queries_condition(
-  _Meta, [], _State, Acc) ->
-    lists:reverse(Acc).
+%% The queries whose condition is met form a prefix of the tree sorted by
+%% term and index, so the scan stops at the first query that must wait.
+perform_ready_aux_queries(
+  #{index := Index, term := Term} = Meta, DelayedAuxQueries, State) ->
+    case gb_trees:is_empty(DelayedAuxQueries) of
+        true ->
+            DelayedAuxQueries;
+        false ->
+            case gb_trees:take_smallest(DelayedAuxQueries) of
+                {{TargetTerm, TargetIndex, From}, AuxQuery, Rest}
+                  when Term > TargetTerm orelse
+                       (Term =:= TargetTerm andalso Index >= TargetIndex) ->
+                    perform_aux_query(Meta#{from => From}, AuxQuery, State),
+                    perform_ready_aux_queries(Meta, Rest, State);
+                _ ->
+                    DelayedAuxQueries
+            end
+    end.
 
-perform_delayed_aux_query(
+aux_query_meta(IntState) ->
+    #{system_time => erlang:system_time(millisecond),
+      index => ra_aux:last_applied(IntState),
+      term => ra_aux:current_term(IntState),
+      machine_version => ra_aux:effective_machine_version(IntState)}.
+
+perform_aux_query(
   #{from := From} = Meta,
   {query, QueryFun, _Options}, State) ->
     {arity, Arity} = erlang:fun_info(QueryFun, arity),
