@@ -33,7 +33,8 @@
 
 -record(khepri_machine_aux,
         {store_id :: khepri:store_id(),
-         delayed_aux_queries = [] :: [khepri_machine:delayed_aux_query()],
+         delayed_aux_queries = gb_trees:empty() ::
+           khepri_machine:delayed_aux_queries(),
          maybe_down_procs = #{} :: #{pid() => any()},
 
          %% Added in aux state v1.
@@ -79,7 +80,7 @@ get_store_id(AuxState) ->
 
 -spec get_delayed_aux_queries(AuxState) -> DelayedAuxQueries when
       AuxState :: khepri_machine_aux:state(),
-      DelayedAuxQueries :: [khepri_machine:delayed_aux_query()].
+      DelayedAuxQueries :: khepri_machine:delayed_aux_queries().
 
 get_delayed_aux_queries(
   #khepri_machine_aux{delayed_aux_queries = DelayedAuxQueries}) ->
@@ -89,7 +90,7 @@ get_delayed_aux_queries(AuxState) ->
 
 -spec set_delayed_aux_queries(AuxState, DelayedAuxQueries) -> NewAuxState when
       AuxState :: khepri_machine_aux:state(),
-      DelayedAuxQueries :: [khepri_machine:delayed_aux_query()],
+      DelayedAuxQueries :: khepri_machine:delayed_aux_queries(),
       NewAuxState :: khepri_machine_aux:state().
 
 set_delayed_aux_queries(#khepri_machine_aux{} = AuxState, DelayedAuxQueries) ->

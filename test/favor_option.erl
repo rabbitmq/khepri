@@ -14,6 +14,10 @@
 -include("src/khepri_error.hrl").
 -include("test/helpers.hrl").
 
+%% This testcase breaks the `khepri:query_options()' contract on purpose to
+%% check that invalid conditions are rejected.
+-dialyzer({no_fail_call, [invalid_condition_is_rejected_test_/0]}).
+
 favor_consistency_in_get_test_() ->
     {setup,
      fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
@@ -193,6 +197,58 @@ favor_low_latency_in_transaction_test_() ->
          end)
      ]}.
 
+queries_are_answered_once_their_condition_is_met_test_() ->
+    {setup,
+     fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
+     fun(Priv) -> test_ra_server_helpers:cleanup(Priv) end,
+     [?_test(
+         begin
+             StoreId = ?FUNCTION_NAME,
+             %% The term and the last applied index must not change after we
+             %% read them below. Once this put returns, a leader was elected
+             %% and the entry it appended when it was elected is applied.
+             ?assertEqual(ok, khepri:put(StoreId, [foo], 0)),
+             #{last_applied := Index0, term := Term} =
+             ra:key_metrics({StoreId, node()}),
+             QueryFun = fun(#{index := Index}, _State) -> Index end,
+
+             Parent = self(),
+             Steps = lists:seq(1, 100),
+             Shuffled = [Step || {_, Step} <- lists:sort(
+                                                 [{rand:uniform(), Step}
+                                                  || Step <- Steps])],
+             lists:foreach(
+               fun(Step) ->
+                       Condition = {applied, {Index0 + Step, Term}},
+                       spawn_link(
+                         fun() ->
+                                 Index = khepri_machine:process_query(
+                                           StoreId, QueryFun,
+                                           #{condition => Condition}),
+                                 Parent ! {Step, Index}
+                         end)
+               end, Shuffled),
+
+             ?assertEqual(
+                Index0,
+                khepri_machine:process_query(
+                  StoreId, QueryFun,
+                  #{condition => {applied, {Index0 + 1000, Term - 1}}})),
+
+             lists:foreach(
+               fun(Step) ->
+                       ?assertEqual(ok, khepri:put(StoreId, [foo], Step)),
+                       receive
+                           {Step, Index} ->
+                               ?assert(is_integer(Index) andalso
+                                       Index >= Index0 + Step)
+                       after 1000 ->
+                                 error({no_reply, Step})
+                       end
+               end, Steps)
+         end)
+     ]}.
+
 condition_option_takes_precedence_test_() ->
     {setup,
      fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
@@ -211,4 +267,19 @@ condition_option_takes_precedence_test_() ->
                     favor => consistency,
                     timeout => 1000}))
          end)
+     ]}.
+
+invalid_condition_is_rejected_test_() ->
+    {setup,
+     fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
+     fun(Priv) -> test_ra_server_helpers:cleanup(Priv) end,
+     [?_assertError(
+         ?khepri_exception(
+            invalid_query_condition, #{condition := undefined}),
+         khepri:get(?FUNCTION_NAME, [foo], #{condition => undefined})),
+      ?_assertError(
+         ?khepri_exception(
+            invalid_query_condition, #{condition := {applied, {0, 1.0}}}),
+         khepri:get(
+           ?FUNCTION_NAME, [foo], #{condition => {applied, {0, 1.0}}}))
      ]}.
