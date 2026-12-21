@@ -1071,10 +1071,16 @@ select_command_type(#{async := {Correlation, Priority}})
 %%
 %% @private
 
-process_query(StoreId, QueryFun, #{condition := _} = Options) ->
+process_query(
+  StoreId, QueryFun,
+  #{condition := {applied, {TargetIndex, TargetTerm}}} = Options)
+  when is_integer(TargetIndex) andalso TargetIndex >= 0 andalso
+       is_integer(TargetTerm) andalso TargetTerm >= 0 ->
     %% `condition' takes precedence over `favor'.
     Options1 = maps:remove(favor, Options),
     process_query1(StoreId, QueryFun, Options1);
+process_query(_StoreId, _QueryFun, #{condition := Condition}) ->
+    ?khepri_misuse(invalid_query_condition, #{condition => Condition});
 process_query(StoreId, QueryFun, Options) ->
     Favor = maps:get(favor, Options, low_latency),
     case Favor of
