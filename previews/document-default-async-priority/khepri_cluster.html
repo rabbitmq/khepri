@@ -115,7 +115,6 @@ ok = khepri_cluster:reset().</code></pre>
 <tr><td valign="top"><a href="#stop-1">stop/1</a></td><td>Stops a store.</td></tr>
 <tr><td valign="top"><a href="#join-1">join/1</a></td><td>Adds the local running Khepri store to a remote cluster.</td></tr>
 <tr><td valign="top"><a href="#join-2">join/2</a></td><td>Adds the local running Khepri store to a remote cluster.</td></tr>
-<tr><td valign="top"><a href="#join-3">join/3</a></td><td>Adds the local running Khepri store to a remote cluster.</td></tr>
 <tr><td valign="top"><a href="#reset-0">reset/0</a></td><td>Resets the store on this Erlang node.</td></tr>
 <tr><td valign="top"><a href="#reset-1">reset/1</a></td><td>Resets the store on this Erlang node.</td></tr>
 <tr><td valign="top"><a href="#reset-2">reset/2</a></td><td>Resets the store on this Erlang node.</td></tr>
@@ -124,9 +123,15 @@ ok = khepri_cluster:reset().</code></pre>
 <tr><td valign="top"><a href="#members-0">members/0</a></td><td>Returns the list of Ra members that are part of the cluster.</td></tr>
 <tr><td valign="top"><a href="#members-1">members/1</a></td><td>Returns the list of Ra members that are part of the cluster.</td></tr>
 <tr><td valign="top"><a href="#members-2">members/2</a></td><td>Returns the list of Ra members that are part of the cluster.</td></tr>
+<tr><td valign="top"><a href="#locally_known_members-0">locally_known_members/0</a></td><td>Returns the list of Ra members that are part of the cluster.</td></tr>
+<tr><td valign="top"><a href="#locally_known_members-1">locally_known_members/1</a></td><td>Returns the list of Ra members that are part of the cluster.</td></tr>
+<tr><td valign="top"><a href="#locally_known_members-2">locally_known_members/2</a></td><td>Returns the list of Ra members that are part of the cluster.</td></tr>
 <tr><td valign="top"><a href="#nodes-0">nodes/0</a></td><td>Returns the list of Erlang nodes that are part of the cluster.</td></tr>
 <tr><td valign="top"><a href="#nodes-1">nodes/1</a></td><td>Returns the list of Erlang nodes that are part of the cluster.</td></tr>
 <tr><td valign="top"><a href="#nodes-2">nodes/2</a></td><td>Returns the list of Erlang nodes that are part of the cluster.</td></tr>
+<tr><td valign="top"><a href="#locally_known_nodes-0">locally_known_nodes/0</a></td><td>Returns the list of Erlang nodes that are part of the cluster.</td></tr>
+<tr><td valign="top"><a href="#locally_known_nodes-1">locally_known_nodes/1</a></td><td>Returns the list of Erlang nodes that are part of the cluster.</td></tr>
+<tr><td valign="top"><a href="#locally_known_nodes-2">locally_known_nodes/2</a></td><td>Returns the list of Erlang nodes that are part of the cluster.</td></tr>
 <tr><td valign="top"><a href="#wait_for_leader-0">wait_for_leader/0</a></td><td>Waits for a leader to be elected.</td></tr>
 <tr><td valign="top"><a href="#wait_for_leader-1">wait_for_leader/1</a></td><td>Waits for a leader to be elected.</td></tr>
 <tr><td valign="top"><a href="#wait_for_leader-2">wait_for_leader/2</a></td><td>Waits for a leader to be elected.</td></tr>
@@ -267,39 +272,6 @@ commands and queries.</p>
  </p>
 <p><b>See also:</b> <a href="#join-3" docgen-rel="seemfa" docgen-href="#join/3">join/3</a>.</p>
 
-<h3 class="function"><a name="join-3">join/3</a></h3>
-<div class="spec">
-<p><code>join(StoreId, RemoteNode::RemoteMember | RemoteNode, Timeout) -&gt; Ret</code>
-<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>RemoteMember = <a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a></code></li><li><code>RemoteNode = node()</code></li><li><code>Timeout = timeout()</code></li><li><code>Ret = ok | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li></ul></p>
-<p><code>StoreId</code>: the ID of the local Khepri store.<br>
-<code>RemoteNode</code>: the name of remote Erlang node running Khepri to join.<br>
-<code>Timeout</code>: the timeout.
- <br>
-</p>
-<p>returns: <code>ok</code> if it succeeds, an error tuple otherwise.</p>
-</div><p><p>Adds the local running Khepri store to a remote cluster.</p>
- 
-  <p>The local Khepri store must have been started with <a docgen-rel="seemfa" docgen-href="#start/3" href="#start-3"><code>start/3</code></a> before  
-it can be added to a cluster. It is also expected that the remote store ID  
-is the same as the local one.</p>
- 
-  <p><code>RemoteNode</code> is the entry point to the remote cluster. It must run for this  
-function to work. A cluster membership also requires a quorum, therefore  
-this join depends on it to succeed.</p>
- 
-  <p>If <code>RemoteMember</code> is specified, the remote node is derived from it. At the
-  same time, the function asserts that the specified <code>StoreId</code> matches
-  the one derived from <code>RemoteMember</code>.</p>
- 
-  <p>As part of this function, the local Khepri store will reset. It means it  
-will leave the cluster it is already part of (if any) and all its data  
-removed. This is also the case if the node is already part of the given  
-cluster (i.e. the joining node will be reset and clustered again).</p>
- 
-  If a clustered node loses its data directory for any reason, this function
-  can be called again to make it join the cluster again and restore its data.
- </p>
-
 <h3 class="function"><a name="reset-0">reset/0</a></h3>
 <div class="spec">
 <p><code>reset() -&gt; Ret</code>
@@ -382,42 +354,72 @@ Erlang node name.</p>
 
 <h3 class="function"><a name="members-1">members/1</a></h3>
 <div class="spec">
-<p><code>members(StoreId::StoreId | Options) -&gt; Ret</code>
-<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Options = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-query_options" docgen-rel="seetype" docgen-href="khepri:khepri#query_options/0">khepri:query_options()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Members) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Members = [<a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>, ...]</code></li></ul></p>
+<p><code>members(StoreId) -&gt; Ret</code>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Members) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Members = [<a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>, ...]</code></li></ul></p>
 <p></p>
 </div><p><p>Returns the list of Ra members that are part of the cluster.</p>
  
-  This function accepts the following two forms:
-  <ul>
-  <li><code>members(StoreId)</code>. Calling it is the same as calling <code>members(StoreId,
-  #{})</code>.</li>
-  <li><code>members(Options)</code>. Calling it is the same as calling <code>members(StoreId,
-  Options)</code> with the default store ID (see <a docgen-rel="seemfa" docgen-href="khepri_cluster#get_default_store_id/0" href="khepri_cluster.html#get_default_store_id-0"><code>khepri_cluster:get_default_store_id/0</code></a>).</li>
-  </ul>
+  Calling this function is the same as calling <code>members(StoreId,
+  DefaultTimeout)</code> where <code>DefaultTimeout</code> is returned by <a docgen-rel="seemfa" docgen-href="khepri_app#get_default_timeout/0" href="khepri_app.html#get_default_timeout-0"><code>khepri_app:get_default_timeout/0</code></a>.
  </p>
 <p><b>See also:</b> <a href="#members-2" docgen-rel="seemfa" docgen-href="#members/2">members/2</a>.</p>
 
 <h3 class="function"><a name="members-2">members/2</a></h3>
 <div class="spec">
-<p><code>members(StoreId, Options) -&gt; Ret</code>
-<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Options = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-query_options" docgen-rel="seetype" docgen-href="khepri:khepri#query_options/0">khepri:query_options()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Members) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Members = [<a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>, ...]</code></li></ul></p>
+<p><code>members(StoreId, Timeout) -&gt; Ret</code>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Timeout = timeout()</code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Members) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Members = [<a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>, ...]</code></li></ul></p>
 <p><code>StoreId</code>: the ID of the store to stop.<br>
-<code>Options</code>: query options such as <code>favor</code>.
+<code>Timeout</code>: the timeout.
  <br>
 </p>
 <p>returns: an <code>{ok, Members}</code> tuple or an <code>{error, Reason}</code> tuple. <code>Members</code>
   is a non-empty list of Ra server IDs.</p>
 </div><p><p>Returns the list of Ra members that are part of the cluster.</p>
  
-  <p>If the <code>favor</code> option is set to <code>consistency</code>, the Ra leader is queried for  
-the list of members, therefore the membership view is consistent with the  
-rest of the cluster.</p>
+  The Ra leader is queried for the list of members, therefore the membership
+  view is consistent with the rest of the cluster.
+ </p>
+
+<h3 class="function"><a name="locally_known_members-0">locally_known_members/0</a></h3>
+<div class="spec">
+<p><code>locally_known_members() -&gt; Ret</code>
+<ul class="definitions"><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Members) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Members = [<a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>, ...]</code></li></ul></p>
+<p></p>
+</div><p><p>Returns the list of Ra members that are part of the cluster.</p>
  
-  <p>If the <code>favor</code> option is set to <code>low_latency</code>, the local Ra server is  
-queried. The query will be faster at the cost of returning a possibly  
-out-of-date result.</p>
+  Calling this function is the same as calling
+  <code>locally_known_members(StoreId)</code> with the default store ID (see <a docgen-rel="seemfa" docgen-href="khepri_cluster#get_default_store_id/0" href="khepri_cluster.html#get_default_store_id-0"><code>khepri_cluster:get_default_store_id/0</code></a>).
+ </p>
+<p><b>See also:</b> <a href="#locally_known_members-1" docgen-rel="seemfa" docgen-href="#locally_known_members/1">locally_known_members/1</a>, <a href="#locally_known_members-2" docgen-rel="seemfa" docgen-href="#locally_known_members/2">locally_known_members/2</a>.</p>
+
+<h3 class="function"><a name="locally_known_members-1">locally_known_members/1</a></h3>
+<div class="spec">
+<p><code>locally_known_members(StoreId) -&gt; Ret</code>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Members) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Members = [<a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>, ...]</code></li></ul></p>
+<p></p>
+</div><p><p>Returns the list of Ra members that are part of the cluster.</p>
  
-  The <code>condition</code> query option is unsupported.
+  Calling this function is the same as calling
+  <code>locally_known_members(StoreId, DefaultTimeout)</code> where <code>DefaultTimeout</code> is
+  returned by <a docgen-rel="seemfa" docgen-href="khepri_app#get_default_timeout/0" href="khepri_app.html#get_default_timeout-0"><code>khepri_app:get_default_timeout/0</code></a>.
+ </p>
+<p><b>See also:</b> <a href="#locally_known_members-2" docgen-rel="seemfa" docgen-href="#locally_known_members/2">locally_known_members/2</a>.</p>
+
+<h3 class="function"><a name="locally_known_members-2">locally_known_members/2</a></h3>
+<div class="spec">
+<p><code>locally_known_members(StoreId, Timeout) -&gt; Ret</code>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Timeout = timeout()</code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Members) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Members = [<a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>, ...]</code></li></ul></p>
+<p><code>StoreId</code>: the ID of the store to stop.<br>
+<code>Timeout</code>: the timeout.
+ <br>
+</p>
+<p>returns: an <code>{ok, Members}</code> tuple or an <code>{error, Reason}</code> tuple. <code>Members</code>
+  is a non-empty list of Ra server IDs.</p>
+</div><p><p>Returns the list of Ra members that are part of the cluster.</p>
+ 
+  The function queries a locally cached value first, then queries the local
+  Ra server. Either way, the returned value may be out-of-date compared to
+  the current membership known by the Ra leader.
  </p>
 
 <h3 class="function"><a name="nodes-0">nodes/0</a></h3>
@@ -434,39 +436,64 @@ out-of-date result.</p>
 
 <h3 class="function"><a name="nodes-1">nodes/1</a></h3>
 <div class="spec">
-<p><code>nodes(StoreIdOrOptions::StoreId | Options) -&gt; Ret</code>
-<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Options = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-query_options" docgen-rel="seetype" docgen-href="khepri:khepri#query_options/0">khepri:query_options()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Nodes) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Nodes = [node(), ...]</code></li></ul></p>
+<p><code>nodes(StoreId) -&gt; Ret</code>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Nodes) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Nodes = [node(), ...]</code></li></ul></p>
 <p></p>
 </div><p><p>Returns the list of Erlang nodes that are part of the cluster.</p>
  
-  This function accepts the following two forms:
-  <ul>
-  <li><code>nodes(StoreId)</code>. Calling it is the same as calling <code>nodes(StoreId,
-  #{})</code>.</li>
-  <li><code>nodes(Options)</code>. Calling it is the same as calling <code>nodes(StoreId,
-  Options)</code> with the default store ID (see <a docgen-rel="seemfa" docgen-href="khepri_cluster#get_default_store_id/0" href="khepri_cluster.html#get_default_store_id-0"><code>khepri_cluster:get_default_store_id/0</code></a>).</li>
-  </ul>
+  Calling this function is the same as calling <code>nodes(StoreId,
+  DefaultTimeout)</code> where <code>DefaultTimeout</code> is returned by <a docgen-rel="seemfa" docgen-href="khepri_app#get_default_timeout/0" href="khepri_app.html#get_default_timeout-0"><code>khepri_app:get_default_timeout/0</code></a>.
  </p>
 <p><b>See also:</b> <a href="#nodes-2" docgen-rel="seemfa" docgen-href="#nodes/2">nodes/2</a>.</p>
 
 <h3 class="function"><a name="nodes-2">nodes/2</a></h3>
 <div class="spec">
-<p><code>nodes(StoreId, Options) -&gt; Ret</code>
-<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Options = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-query_options" docgen-rel="seetype" docgen-href="khepri:khepri#query_options/0">khepri:query_options()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Nodes) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Nodes = [node(), ...]</code></li></ul></p>
+<p><code>nodes(StoreId, Timeout) -&gt; Ret</code>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Timeout = timeout()</code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Nodes) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Nodes = [node(), ...]</code></li></ul></p>
 <p></p>
 </div><p><p>Returns the list of Erlang nodes that are part of the cluster.</p>
  
-  <p>If the <code>favor</code> option is set to <code>consistency</code>, the Ra leader is queried for  
-the list of members, therefore the membership view is consistent with the  
-rest of the cluster.</p>
- 
-  <p>If the <code>favor</code> option is set to <code>low_latency</code>, the local Ra server is  
-queried. The query will be faster at the cost of returning a possibly  
-out-of-date result.</p>
- 
-  The <code>condition</code> query option is unsupported.
+  The Ra leader is queried for the list of members, therefore the membership
+  view is consistent with the rest of the cluster.
  </p>
 <p><b>See also:</b> <a href="#members-2" docgen-rel="seemfa" docgen-href="#members/2">members/2</a>.</p>
+
+<h3 class="function"><a name="locally_known_nodes-0">locally_known_nodes/0</a></h3>
+<div class="spec">
+<p><code>locally_known_nodes() -&gt; Ret</code>
+<ul class="definitions"><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Nodes) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Nodes = [node(), ...]</code></li></ul></p>
+<p></p>
+</div><p><p>Returns the list of Erlang nodes that are part of the cluster.</p>
+ 
+  Calling this function is the same as calling <code>locally_known_nodes(StoreId)</code>
+  with the default store ID (see <a docgen-rel="seemfa" docgen-href="khepri_cluster#get_default_store_id/0" href="khepri_cluster.html#get_default_store_id-0"><code>khepri_cluster:get_default_store_id/0</code></a>).
+ </p>
+<p><b>See also:</b> <a href="#locally_known_nodes-1" docgen-rel="seemfa" docgen-href="#locally_known_nodes/1">locally_known_nodes/1</a>, <a href="#locally_known_nodes-2" docgen-rel="seemfa" docgen-href="#locally_known_nodes/2">locally_known_nodes/2</a>.</p>
+
+<h3 class="function"><a name="locally_known_nodes-1">locally_known_nodes/1</a></h3>
+<div class="spec">
+<p><code>locally_known_nodes(StoreId) -&gt; Ret</code>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Nodes) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Nodes = [node(), ...]</code></li></ul></p>
+<p></p>
+</div><p><p>Returns the list of Erlang nodes that are part of the cluster.</p>
+ 
+  Calling this function is the same as calling <code>locally_known_nodes(StoreId,
+  DefaultTimeout)</code> where <code>DefaultTimeout</code> is returned by <a docgen-rel="seemfa" docgen-href="khepri_app#get_default_timeout/0" href="khepri_app.html#get_default_timeout-0"><code>khepri_app:get_default_timeout/0</code></a>.
+ </p>
+<p><b>See also:</b> <a href="#locally_known_nodes-2" docgen-rel="seemfa" docgen-href="#locally_known_nodes/2">locally_known_nodes/2</a>.</p>
+
+<h3 class="function"><a name="locally_known_nodes-2">locally_known_nodes/2</a></h3>
+<div class="spec">
+<p><code>locally_known_nodes(StoreId, Timeout) -&gt; Ret</code>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>Timeout = timeout()</code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(Nodes) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>Nodes = [node(), ...]</code></li></ul></p>
+<p></p>
+</div><p><p>Returns the list of Erlang nodes that are part of the cluster.</p>
+ 
+  The function queries a locally cached value first, then queries the local
+  Ra server. Either way, the returned value may be out-of-date compared to
+  the current membership known by the Ra leader.
+ </p>
+<p><b>See also:</b> <a href="#locally_known_members-2" docgen-rel="seemfa" docgen-href="#locally_known_members/2">locally_known_members/2</a>.</p>
 
 <h3 class="function"><a name="wait_for_leader-0">wait_for_leader/0</a></h3>
 <div class="spec">

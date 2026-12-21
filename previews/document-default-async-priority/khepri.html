@@ -89,7 +89,7 @@ though; other types are unsupported.</p>
   </ul></p>
 
 <h3 class="typedecl"><a name="type-async_ret">async_ret()</a></h3>
-<p><code>async_ret() = <a href="/home/runner/work/khepri/khepri/doc/khepri_machine.html#type-write_ret" docgen-rel="seetype" docgen-href="khepri:khepri_machine#write_ret/0">khepri_machine:write_ret()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri_tx.html#type-tx_fun_result" docgen-rel="seetype" docgen-href="khepri:khepri_tx#tx_fun_result/0">khepri_tx:tx_fun_result()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error</a>({not_leader, <a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>})</code></p>
+<p><code>async_ret() = <a href="/home/runner/work/khepri/khepri/doc/khepri_adv.html#type-single_result" docgen-rel="seetype" docgen-href="khepri:khepri_adv#single_result/0">khepri_adv:single_result()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri_adv.html#type-many_results" docgen-rel="seetype" docgen-href="khepri:khepri_adv#many_results/0">khepri_adv:many_results()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri_tx.html#type-tx_fun_result" docgen-rel="seetype" docgen-href="khepri:khepri_tx#tx_fun_result/0">khepri_tx:tx_fun_result()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error</a>({not_leader, <a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>})</code></p>
 <p><p>  The value returned from of a command function which was executed  
 asynchronously.</p>
  
@@ -99,10 +99,10 @@ asynchronously.</p>
   commands which were applied, or <code>{error, {not_leader, LeaderId}}</code> if the  
 commands could not be applied since they were sent to a non-leader member.</p>
  
-  <p>Note that when commands are successfully applied, the return values are
-  <a docgen-rel="seetype" docgen-href="khepri_machine#write_ret/0" href="khepri_machine.html#type-write_ret"><code>khepri_machine:write_ret()</code></a> rather than <a docgen-rel="seetype" docgen-href="khepri#minimal_ret/0" href="khepri.html#type-minimal_ret"><code>khepri:minimal_ret()</code></a>,
-  even if the command was sent using a function from the <a docgen-rel="seeerl" docgen-href="khepri" href="khepri.html"><code>khepri</code></a> API
-  such as <a docgen-rel="seemfa" docgen-href="khepri#put/4" href="khepri.html#put-4"><code>khepri:put/4</code></a>.</p>
+  <p>Note that when commands are successfully applied, the return values are in
+  the <a docgen-rel="seeerl" docgen-href="khepri_adv" href="khepri_adv.html"><code>khepri_adv</code></a> formats - <a docgen-rel="seetype" docgen-href="khepri_adv#single_result/0" href="khepri_adv.html#type-single_result"><code>khepri_adv:single_result()</code></a> or
+  <a docgen-rel="seetype" docgen-href="khepri_adv#many_results/0" href="khepri_adv.html#type-many_results"><code>khepri_adv:many_results()</code></a> - rather than <a docgen-rel="seetype" docgen-href="khepri#minimal_ret/0" href="khepri.html#type-minimal_ret"><code>khepri:minimal_ret()</code></a>, even if the command was sent using a function from
+  the <a docgen-rel="seeerl" docgen-href="khepri" href="khepri.html"><code>khepri</code></a> API such as <a docgen-rel="seemfa" docgen-href="khepri#put/4" href="khepri.html#put-4"><code>khepri:put/4</code></a>.</p>
  
   See <a docgen-rel="seemfa" docgen-href="khepri#handle_async_ret/2" href="khepri.html#handle_async_ret-2"><code>khepri:handle_async_ret/2</code></a>.</p>
 
@@ -141,22 +141,6 @@ nodes added or removed).</p>
 <h3 class="typedecl"><a name="type-data">data()</a></h3>
 <p><code>data() = any()</code></p>
 <p>  Data stored in a tree node's payload.</p>
-
-<h3 class="typedecl"><a name="type-delete_reason">delete_reason()</a></h3>
-<p><code>delete_reason() = explicit | keep_while</code></p>
-<p><p>  The reason why a tree node was removed from the store.</p>
- 
-  <ul>
-  <li><code>explicit</code> means that the tree node was removed from the store because a
-  deletion command targeted that tree node or its ancestor. This reason is
-  used when a tree node's path is provided to <a docgen-rel="seemfa" docgen-href="khepri_adv#delete/3" href="khepri_adv.html#delete-3"><code>khepri_adv:delete/3</code></a> for
-  example.</li>
-  <li><code>keep_while</code>: the tree node was removed because the keep-while condition
-  set when the node was created became unsatisfied. Note that adding or
-  updating a tree node can cause a keep-while condition to become unsatisfied,
-  so a put operation may result in a tree node being deleted with this delete
-  reason. See <a docgen-rel="seetype" docgen-href="khepri_condition#keep_while/0" href="khepri_condition.html#type-keep_while"><code>khepri_condition:keep_while()</code></a> and <a docgen-rel="seetype" docgen-href="khepri#put_options/0" href="khepri.html#type-put_options"><code>khepri:put_options()</code></a>.</li>
-  </ul></p>
 
 <h3 class="typedecl"><a name="type-error">error()</a></h3>
 <p><code>error() = <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error</a>(any())</code></p>
@@ -207,12 +191,6 @@ returned data and low latency of queries.</p>
 <p><code>foreach_fun() = fun((<a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-native_path" docgen-rel="seetype" docgen-href="khepri:khepri_path#native_path/0">khepri_path:native_path()</a>, <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-node_props" docgen-rel="seetype" docgen-href="khepri:khepri#node_props/0">khepri:node_props()</a>) -&gt; any())</code></p>
 <p>  Function passed to <a docgen-rel="seemfa" docgen-href="khepri#foreach/4" href="khepri.html#foreach-4"><code>khepri:foreach/4</code></a>.</p>
 
-<h3 class="typedecl"><a name="type-known_prop_to_return">known_prop_to_return()</a></h3>
-<p><code>known_prop_to_return() = payload_version | child_list_version | child_list_length | child_names | payload | has_payload | raw_payload | delete_reason</code></p>
-<p><p>  Name of a known property to return.</p>
- 
-  To be used in <a docgen-rel="seetype" docgen-href="khepri#tree_options/0" href="khepri.html#type-tree_options"><code>khepri:tree_options()</code></a> <code>props_to_return</code> list.</p>
-
 <h3 class="typedecl"><a name="type-many_payloads_ret">many_payloads_ret()</a></h3>
 <p><code>many_payloads_ret() = <a href="#type-many_payloads_ret" docgen-rel="seetype" docgen-href="#many_payloads_ret/0">many_payloads_ret</a>(undefined)</code></p>
 <p><p>  The return value of query functions in the <a docgen-rel="seeerl" docgen-href="khepri" href="khepri.html"><code>khepri</code></a> module that work  
@@ -241,7 +219,7 @@ on many nodes.</p>
 <p>  The return value of update functions in the <a docgen-rel="seeerl" docgen-href="khepri" href="khepri.html"><code>khepri</code></a> module.</p>
 
 <h3 class="typedecl"><a name="type-node_props">node_props()</a></h3>
-<p><code>node_props() = #{data =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-data" docgen-rel="seetype" docgen-href="khepri:khepri#data/0">khepri:data()</a>, has_data =&gt; boolean(), sproc =&gt; <a href="/home/runner/work/khepri/horus/doc/horus.html#type-horus_fun" docgen-rel="seetype" docgen-href="horus:horus#horus_fun/0">horus:horus_fun()</a>, is_sproc =&gt; boolean(), payload_version =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-payload_version" docgen-rel="seetype" docgen-href="khepri:khepri#payload_version/0">khepri:payload_version()</a>, child_list_version =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-child_list_version" docgen-rel="seetype" docgen-href="khepri:khepri#child_list_version/0">khepri:child_list_version()</a>, child_list_length =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-child_list_length" docgen-rel="seetype" docgen-href="khepri:khepri#child_list_length/0">khepri:child_list_length()</a>, child_names =&gt; [<a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-node_id" docgen-rel="seetype" docgen-href="khepri:khepri_path#node_id/0">khepri_path:node_id()</a>], delete_reason =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-delete_reason" docgen-rel="seetype" docgen-href="khepri:khepri#delete_reason/0">khepri:delete_reason()</a>}</code></p>
+<p><code>node_props() = #{data =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-data" docgen-rel="seetype" docgen-href="khepri:khepri#data/0">khepri:data()</a>, has_data =&gt; boolean(), sproc =&gt; <a href="/home/runner/work/khepri/horus/doc/horus.html#type-horus_fun" docgen-rel="seetype" docgen-href="horus:horus#horus_fun/0">horus:horus_fun()</a>, is_sproc =&gt; boolean(), payload_version =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-payload_version" docgen-rel="seetype" docgen-href="khepri:khepri#payload_version/0">khepri:payload_version()</a>, child_list_version =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-child_list_version" docgen-rel="seetype" docgen-href="khepri:khepri#child_list_version/0">khepri:child_list_version()</a>, child_list_length =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-child_list_length" docgen-rel="seetype" docgen-href="khepri:khepri#child_list_length/0">khepri:child_list_length()</a>, child_names =&gt; [<a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-node_id" docgen-rel="seetype" docgen-href="khepri:khepri_path#node_id/0">khepri_path:node_id()</a>]}</code></p>
 <p><p>  Structure used to return properties, payload and child nodes for a specific  
 tree node.</p>
  
@@ -252,11 +230,6 @@ the tree node has no payload.</p>
   By default, the payload (if any) and its version are returned by functions
   exposed by <a docgen-rel="seeerl" docgen-href="khepri_adv" href="khepri_adv.html"><code>khepri_adv</code></a>. The list of returned properties can be
   configured using the <code>props_to_return</code> option (see <a docgen-rel="seetype" docgen-href="#tree_options/0" href="#type-tree_options"><code>tree_options()</code></a>).</p>
-
-<h3 class="typedecl"><a name="type-node_props_map">node_props_map()</a></h3>
-<p><code>node_props_map() = #{<a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-native_path" docgen-rel="seetype" docgen-href="khepri:khepri_path#native_path/0">khepri_path:native_path()</a> =&gt; <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-node_props" docgen-rel="seetype" docgen-href="khepri:khepri#node_props/0">khepri:node_props()</a>}</code></p>
-<p>  Structure used to return a map of nodes and their associated properties,
-  payload and child nodes.</p>
 
 <h3 class="typedecl"><a name="type-ok">ok()</a></h3>
 <p><code>ok(Type) = {ok, Type}</code></p>
@@ -291,11 +264,7 @@ on a single tree node.</p>
   <ul>
   <li><code>keep_while</code> allows to define keep-while conditions on the
   created/updated tree node.</li>
-  </ul>
- 
-  NOTE: When this list of put options is modified,
-  <code>khepri_machine:split_command_options/2</code> and
-  <code>khepri_machine:split_put_options/2</code> must be adapted.</p>
+  </ul></p>
 
 <h3 class="typedecl"><a name="type-query_options">query_options()</a></h3>
 <p><code>query_options() = #{condition =&gt; <a href="/home/runner/work/khepri/ra/doc/ra.html#type-query_condition" docgen-rel="seetype" docgen-href="ra:ra#query_condition/0">ra:query_condition()</a>, timeout =&gt; timeout(), favor =&gt; <a href="#type-favor_option" docgen-rel="seetype" docgen-href="#favor_option/0">favor_option()</a>}</code></p>
@@ -309,15 +278,12 @@ on a single tree node.</p>
   returned data and low latency of queries; see <a docgen-rel="seetype" docgen-href="#favor_option/0" href="#type-favor_option"><code>favor_option()</code></a>.</li>
   </ul>
  
-  <p><code>favor</code> computes a <code>condition</code> internally. Therefore if both options are
+  <code>favor</code> computes a <code>condition</code> internally. Therefore if both options are
   set, <code>condition</code> takes precedence and <code>favor</code> is ignored.</p>
- 
-  NOTE: When this list of query options is modified,
-  <code>khepri_machine:split_query_options/2</code> must be adapted.</p>
 
 <h3 class="typedecl"><a name="type-reply_from_option">reply_from_option()</a></h3>
 <p><code>reply_from_option() = leader | local | {member, <a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>}</code></p>
-<p><p>  Option to indicate which member of the cluster should reply to a command  
+<p><p>  Options to indicate which member of the cluster should reply to a command  
 request.</p>
  
   <p>Note that commands are always handled by the leader. This option only  
@@ -345,7 +311,7 @@ controls which member of the cluster carries out the reply.</p>
   This is the same as the Ra cluster name hosting the Khepri store.</p>
 
 <h3 class="typedecl"><a name="type-tree_options">tree_options()</a></h3>
-<p><code>tree_options() = #{expect_specific_node =&gt; boolean(), props_to_return =&gt; [<a href="#type-known_prop_to_return" docgen-rel="seetype" docgen-href="#known_prop_to_return/0">known_prop_to_return()</a> | <a href="#type-unknown_prop_to_return" docgen-rel="seetype" docgen-href="#unknown_prop_to_return/0">unknown_prop_to_return()</a>], include_root_props =&gt; boolean(), return_indirect_deletes =&gt; boolean()}</code></p>
+<p><code>tree_options() = #{expect_specific_node =&gt; boolean(), props_to_return =&gt; [payload_version | child_list_version | child_list_length | child_names | payload | has_payload | raw_payload], include_root_props =&gt; boolean()}</code></p>
 <p><p>  Options used during tree traversal.</p>
  
   <ul>
@@ -359,28 +325,11 @@ controls which member of the cluster carries out the reply.</p>
   only.</li>
   <li><code>include_root_props</code> indicates if root properties and payload should be
   returned as well.</li>
-  <li><code>return_indirect_deletes</code> indicates if tree nodes deleted as a
-  byproduct of another put or delete should be part of the returned tree node
-  properties map. The default is to include them, except in transactions when
-  the effective machine version is too old.</li>
-  </ul>
- 
-  NOTE: When this list of tree options is modified,
-  <code>khepri_machine:split_query_options/2</code> and
-  <code>khepri_machine:split_command_options/2</code> must be adapted.</p>
+  </ul></p>
 
 <h3 class="typedecl"><a name="type-trigger_id">trigger_id()</a></h3>
 <p><code>trigger_id() = atom()</code></p>
 <p>  An ID to identify a registered trigger.</p>
-
-<h3 class="typedecl"><a name="type-unknown_prop_to_return">unknown_prop_to_return()</a></h3>
-<p><code>unknown_prop_to_return() = atom()</code></p>
-<p><p>  Name of a property unknown to this version of Khepri.</p>
- 
-  <p>This can happen when a query is emitted by a newer version of Khepri that  
-added new properties to return.</p>
- 
-  Can be seen in <a docgen-rel="seetype" docgen-href="khepri#tree_options/0" href="khepri.html#type-tree_options"><code>khepri:tree_options()</code></a> <code>props_to_return</code> list.</p>
 
 <h3 class="typedecl"><a name="type-unwrapped_many_payloads_ret">unwrapped_many_payloads_ret()</a></h3>
 <p><code>unwrapped_many_payloads_ret() = <a href="#type-unwrapped_many_payloads_ret" docgen-rel="seetype" docgen-href="#unwrapped_many_payloads_ret/0">unwrapped_many_payloads_ret</a>(undefined)</code></p>
@@ -391,7 +340,7 @@ added new properties to return.</p>
 
 
 <h3 class="typedecl"><a name="type-unwrapped_minimal_ret">unwrapped_minimal_ret()</a></h3>
-<p><code>unwrapped_minimal_ret() = ok</code></p>
+<p><code>unwrapped_minimal_ret() = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-minimal_ret" docgen-rel="seetype" docgen-href="khepri:khepri#minimal_ret/0">khepri:minimal_ret()</a></code></p>
 
 
 <h3 class="typedecl"><a name="type-unwrapped_payload_ret">unwrapped_payload_ret()</a></h3>
@@ -635,7 +584,7 @@ callback module.</td></tr>
 <h3 class="function"><a name="start-2">start/2</a></h3>
 <div class="spec">
 <p><code>start(RaSystemOrDataDir::RaSystem | DataDir, StoreIdOrRaServerConfig::StoreId | RaServerConfig) -&gt; Ret</code>
-<ul class="definitions"><li><code>RaSystem = atom()</code></li><li><code>DataDir = <a href="/home/runner/work/khepri/kernel/doc/file.html#type-filename_all" docgen-rel="seetype" docgen-href="kernel:file#filename_all/0">file:filename_all()</a></code></li><li><code>StoreId = <a href="#type-store_id" docgen-rel="seetype" docgen-href="#store_id/0">store_id()</a></code></li><li><code>RaServerConfig = <a href="/home/runner/work/khepri/khepri/doc/khepri_cluster.html#type-incomplete_ra_server_config" docgen-rel="seetype" docgen-href="khepri:khepri_cluster#incomplete_ra_server_config/0">khepri_cluster:incomplete_ra_server_config()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(StoreId) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li></ul></p>
+<ul class="definitions"><li><code>RaSystem = atom()</code></li><li><code>DataDir = <a href="/home/runner/work/khepri/kernel/doc/file.html#type-filename_all" docgen-rel="seetype" docgen-href="kernel:file#filename_all/0">file:filename_all()</a></code></li><li><code>StoreId = <a href="#type-store_id" docgen-rel="seetype" docgen-href="#store_id/0">store_id()</a></code></li><li><code>RaServerConfig = <a href="/home/runner/work/khepri/khepri/doc/khepri_cluster.html#type-incomplete_ra_server_config" docgen-rel="seetype" docgen-href="khepri:khepri_cluster#incomplete_ra_server_config/0">khepri_cluster:incomplete_ra_server_config()</a></code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(StoreId) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li></ul></p>
 <p></p>
 </div><p>Starts a store.
  </p>
@@ -644,7 +593,7 @@ callback module.</td></tr>
 <h3 class="function"><a name="start-3">start/3</a></h3>
 <div class="spec">
 <p><code>start(RaSystemOrDataDir::RaSystem | DataDir, StoreIdOrRaServerConfig::StoreId | RaServerConfig, Timeout) -&gt; Ret</code>
-<ul class="definitions"><li><code>RaSystem = atom()</code></li><li><code>DataDir = <a href="/home/runner/work/khepri/kernel/doc/file.html#type-filename_all" docgen-rel="seetype" docgen-href="kernel:file#filename_all/0">file:filename_all()</a></code></li><li><code>StoreId = <a href="#type-store_id" docgen-rel="seetype" docgen-href="#store_id/0">store_id()</a></code></li><li><code>RaServerConfig = <a href="/home/runner/work/khepri/khepri/doc/khepri_cluster.html#type-incomplete_ra_server_config" docgen-rel="seetype" docgen-href="khepri:khepri_cluster#incomplete_ra_server_config/0">khepri_cluster:incomplete_ra_server_config()</a></code></li><li><code>Timeout = timeout()</code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(StoreId) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li></ul></p>
+<ul class="definitions"><li><code>RaSystem = atom()</code></li><li><code>DataDir = <a href="/home/runner/work/khepri/kernel/doc/file.html#type-filename_all" docgen-rel="seetype" docgen-href="kernel:file#filename_all/0">file:filename_all()</a></code></li><li><code>StoreId = <a href="#type-store_id" docgen-rel="seetype" docgen-href="#store_id/0">store_id()</a></code></li><li><code>RaServerConfig = <a href="/home/runner/work/khepri/khepri/doc/khepri_cluster.html#type-incomplete_ra_server_config" docgen-rel="seetype" docgen-href="khepri:khepri_cluster#incomplete_ra_server_config/0">khepri_cluster:incomplete_ra_server_config()</a></code></li><li><code>Timeout = timeout()</code></li><li><code>Ret = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-ok" docgen-rel="seetype" docgen-href="khepri:khepri#ok/0">khepri:ok</a>(StoreId) | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-error" docgen-rel="seetype" docgen-href="khepri:khepri#error/0">khepri:error()</a></code></li><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li></ul></p>
 <p></p>
 </div><p>Starts a store.
  </p>
@@ -1589,7 +1538,7 @@ result.</p>
 <div class="spec">
 <p><code>run_sproc(StoreId, PathPattern, Args) -&gt; Ret</code>
 <ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>PathPattern = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-pattern" docgen-rel="seetype" docgen-href="khepri:khepri_path#pattern/0">khepri_path:pattern()</a></code></li><li><code>Args = list()</code></li><li><code>Ret = any()</code></li></ul></p><p><code>run_sproc(PathPattern, Args, Options) -&gt; Ret</code>
-<ul class="definitions"><li><code>PathPattern = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-pattern" docgen-rel="seetype" docgen-href="khepri:khepri_path#pattern/0">khepri_path:pattern()</a></code></li><li><code>Args = list()</code></li><li><code>Options = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-query_options" docgen-rel="seetype" docgen-href="khepri:khepri#query_options/0">khepri:query_options()</a></code></li><li><code>Ret = any()</code></li></ul></p>
+<ul class="definitions"><li><code>PathPattern = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-pattern" docgen-rel="seetype" docgen-href="khepri:khepri_path#pattern/0">khepri_path:pattern()</a></code></li><li><code>Args = list()</code></li><li><code>Options = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-query_options" docgen-rel="seetype" docgen-href="khepri:khepri#query_options/0">khepri:query_options()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-tree_options" docgen-rel="seetype" docgen-href="khepri:khepri#tree_options/0">khepri:tree_options()</a></code></li><li><code>Ret = any()</code></li></ul></p>
 <p></p>
 <p></p>
 </div><p><p>Runs the stored procedure pointed to by the given path and returns the  
@@ -2170,7 +2119,7 @@ pattern.</p>
 <h3 class="function"><a name="register_trigger-3">register_trigger/3</a></h3>
 <div class="spec">
 <p><code>register_trigger(TriggerId, EventFilter, StoredProcPath) -&gt; Ret</code>
-<ul class="definitions"><li><code>TriggerId = <a href="#type-trigger_id" docgen-rel="seetype" docgen-href="#trigger_id/0">trigger_id()</a></code></li><li><code>EventFilter = <a href="/home/runner/work/khepri/khepri/doc/khepri_evf.html#type-event_filter_or_compat" docgen-rel="seetype" docgen-href="khepri:khepri_evf#event_filter_or_compat/0">khepri_evf:event_filter_or_compat()</a></code></li><li><code>StoredProcPath = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-path" docgen-rel="seetype" docgen-href="khepri:khepri_path#path/0">khepri_path:path()</a></code></li><li><code>Ret = ok | <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error()</a></code></li></ul></p>
+<ul class="definitions"><li><code>TriggerId = <a href="#type-trigger_id" docgen-rel="seetype" docgen-href="#trigger_id/0">trigger_id()</a></code></li><li><code>EventFilter = <a href="/home/runner/work/khepri/khepri/doc/khepri_evf.html#type-event_filter" docgen-rel="seetype" docgen-href="khepri:khepri_evf#event_filter/0">khepri_evf:event_filter()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-pattern" docgen-rel="seetype" docgen-href="khepri:khepri_path#pattern/0">khepri_path:pattern()</a></code></li><li><code>StoredProcPath = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-path" docgen-rel="seetype" docgen-href="khepri:khepri_path#path/0">khepri_path:path()</a></code></li><li><code>Ret = ok | <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error()</a></code></li></ul></p>
 <p></p>
 </div><p><p>Registers a trigger.</p>
  
@@ -2183,8 +2132,8 @@ pattern.</p>
 <h3 class="function"><a name="register_trigger-4">register_trigger/4</a></h3>
 <div class="spec">
 <p><code>register_trigger(StoreId, TriggerId, EventFilter, StoredProcPath) -&gt; Ret</code>
-<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>TriggerId = <a href="#type-trigger_id" docgen-rel="seetype" docgen-href="#trigger_id/0">trigger_id()</a></code></li><li><code>EventFilter = <a href="/home/runner/work/khepri/khepri/doc/khepri_evf.html#type-event_filter_or_compat" docgen-rel="seetype" docgen-href="khepri:khepri_evf#event_filter_or_compat/0">khepri_evf:event_filter_or_compat()</a></code></li><li><code>StoredProcPath = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-path" docgen-rel="seetype" docgen-href="khepri:khepri_path#path/0">khepri_path:path()</a></code></li><li><code>Ret = ok | <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error()</a></code></li></ul></p><p><code>register_trigger(TriggerId, EventFilter, StoredProcPath, Options) -&gt; Ret</code>
-<ul class="definitions"><li><code>TriggerId = <a href="#type-trigger_id" docgen-rel="seetype" docgen-href="#trigger_id/0">trigger_id()</a></code></li><li><code>EventFilter = <a href="/home/runner/work/khepri/khepri/doc/khepri_evf.html#type-event_filter_or_compat" docgen-rel="seetype" docgen-href="khepri:khepri_evf#event_filter_or_compat/0">khepri_evf:event_filter_or_compat()</a></code></li><li><code>StoredProcPath = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-path" docgen-rel="seetype" docgen-href="khepri:khepri_path#path/0">khepri_path:path()</a></code></li><li><code>Options = <a href="#type-command_options" docgen-rel="seetype" docgen-href="#command_options/0">command_options()</a></code></li><li><code>Ret = ok | <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error()</a></code></li></ul></p>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>TriggerId = <a href="#type-trigger_id" docgen-rel="seetype" docgen-href="#trigger_id/0">trigger_id()</a></code></li><li><code>EventFilter = <a href="/home/runner/work/khepri/khepri/doc/khepri_evf.html#type-event_filter" docgen-rel="seetype" docgen-href="khepri:khepri_evf#event_filter/0">khepri_evf:event_filter()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-pattern" docgen-rel="seetype" docgen-href="khepri:khepri_path#pattern/0">khepri_path:pattern()</a></code></li><li><code>StoredProcPath = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-path" docgen-rel="seetype" docgen-href="khepri:khepri_path#path/0">khepri_path:path()</a></code></li><li><code>Ret = ok | <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error()</a></code></li></ul></p><p><code>register_trigger(TriggerId, EventFilter, StoredProcPath, Options) -&gt; Ret</code>
+<ul class="definitions"><li><code>TriggerId = <a href="#type-trigger_id" docgen-rel="seetype" docgen-href="#trigger_id/0">trigger_id()</a></code></li><li><code>EventFilter = <a href="/home/runner/work/khepri/khepri/doc/khepri_evf.html#type-event_filter" docgen-rel="seetype" docgen-href="khepri:khepri_evf#event_filter/0">khepri_evf:event_filter()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-pattern" docgen-rel="seetype" docgen-href="khepri:khepri_path#pattern/0">khepri_path:pattern()</a></code></li><li><code>StoredProcPath = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-path" docgen-rel="seetype" docgen-href="khepri:khepri_path#path/0">khepri_path:path()</a></code></li><li><code>Options = <a href="#type-command_options" docgen-rel="seetype" docgen-href="#command_options/0">command_options()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-tree_options" docgen-rel="seetype" docgen-href="khepri:khepri#tree_options/0">khepri:tree_options()</a></code></li><li><code>Ret = ok | <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error()</a></code></li></ul></p>
 <p></p>
 <p></p>
 </div><p><p>Registers a trigger.</p>
@@ -2205,7 +2154,7 @@ pattern.</p>
 <h3 class="function"><a name="register_trigger-5">register_trigger/5</a></h3>
 <div class="spec">
 <p><code>register_trigger(StoreId, TriggerId, EventFilter, StoredProcPath, Options) -&gt; Ret</code>
-<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>TriggerId = <a href="#type-trigger_id" docgen-rel="seetype" docgen-href="#trigger_id/0">trigger_id()</a></code></li><li><code>EventFilter = <a href="/home/runner/work/khepri/khepri/doc/khepri_evf.html#type-event_filter_or_compat" docgen-rel="seetype" docgen-href="khepri:khepri_evf#event_filter_or_compat/0">khepri_evf:event_filter_or_compat()</a></code></li><li><code>StoredProcPath = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-path" docgen-rel="seetype" docgen-href="khepri:khepri_path#path/0">khepri_path:path()</a></code></li><li><code>Options = <a href="#type-command_options" docgen-rel="seetype" docgen-href="#command_options/0">command_options()</a></code></li><li><code>Ret = ok | <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error()</a></code></li></ul></p>
+<ul class="definitions"><li><code>StoreId = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a></code></li><li><code>TriggerId = <a href="#type-trigger_id" docgen-rel="seetype" docgen-href="#trigger_id/0">trigger_id()</a></code></li><li><code>EventFilter = <a href="/home/runner/work/khepri/khepri/doc/khepri_evf.html#type-event_filter" docgen-rel="seetype" docgen-href="khepri:khepri_evf#event_filter/0">khepri_evf:event_filter()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-pattern" docgen-rel="seetype" docgen-href="khepri:khepri_path#pattern/0">khepri_path:pattern()</a></code></li><li><code>StoredProcPath = <a href="/home/runner/work/khepri/khepri/doc/khepri_path.html#type-path" docgen-rel="seetype" docgen-href="khepri:khepri_path#path/0">khepri_path:path()</a></code></li><li><code>Options = <a href="#type-command_options" docgen-rel="seetype" docgen-href="#command_options/0">command_options()</a> | <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-tree_options" docgen-rel="seetype" docgen-href="khepri:khepri#tree_options/0">khepri:tree_options()</a></code></li><li><code>Ret = ok | <a href="#type-error" docgen-rel="seetype" docgen-href="#error/0">error()</a></code></li></ul></p>
 <p><code>StoreId</code>: the name of the Khepri store.<br>
 <code>TriggerId</code>: the name of the trigger.<br>
 <code>EventFilter</code>: the event filter used to associate an event with a
@@ -2531,8 +2480,8 @@ name.</p>
   as its arguments. In other words, the length of <code>Args</code> must correspond to
   the arity of <code>Fun</code>.</p>
  
-  <p>Instead of <code>Fun</code>, <code>PathPattern</code> can be passed. It must point to an existing
-  stored procedure. The length to <code>Args</code> must correspond to the arity of that  
+  <p>Instead of <code>Fun</code>, <code>PathPattern` can be passed. It must point to an existing
+  stored procedure. The length to `Args</code> must correspond to the arity of that  
 stored procedure.</p>
  
   <p>The <code>ReadWrite</code> flag determines what the <code>Fun</code> anonymous function is  
