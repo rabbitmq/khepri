@@ -1610,6 +1610,14 @@ can_query_members_with_a_three_node_cluster(Config) ->
                    khepri_cluster, nodes, [StoreId, #{favor => low_latency}]))
       end, LeftNodes2),
 
+    ct:pal("Fence after stopping node ~s", [LeaderNode2]),
+    lists:foreach(
+      fun(Node) ->
+              ?assertEqual(
+                 {error, timeout},
+                 helpers:call(Config, Node, khepri, fence, [StoreId, 1000]))
+      end, LeftNodes2),
+
     ok.
 
 can_wait_for_leader_with_a_three_node_cluster(Config) ->

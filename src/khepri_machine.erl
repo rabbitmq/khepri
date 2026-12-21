@@ -1146,7 +1146,8 @@ add_applied_condition1(StoreId, Options, Timeout) ->
             QueryFun = fun erlang:is_integer/1,
             sending_query_locally(StoreId),
             LocalServerId = {StoreId, node()},
-            Ret = ra:local_query(LocalServerId, QueryFun, Options),
+            Options1 = Options#{timeout => Timeout},
+            Ret = ra:local_query(LocalServerId, QueryFun, Options1),
             case Ret of
                 {ok, {_RaIdxTerm, false}, _NewLeaderId} ->
                     NewTimeout = khepri_utils:end_timeout_window(Timeout, T0),
@@ -1167,9 +1168,17 @@ add_applied_condition2(StoreId, Options, Timeout) ->
             add_applied_condition3(StoreId, Options, LeaderId, Timeout);
         undefined ->
             %% If the leader is unknown, executing a preliminary query should
-            %% tell us who the leader is.
+            %% tell us who the leader is. The leader may be unknown because an
+            %% election is in progress, so we wait a bit before retrying.
             ask_fence_preliminary_query(StoreId),
-            add_applied_condition1(StoreId, Options, Timeout)
+            NewTimeout = khepri_utils:sleep(
+                           ?TRANSIENT_ERROR_RETRY_INTERVAL, Timeout),
+            case NewTimeout of
+                0 ->
+                    {error, timeout};
+                _ ->
+                    add_applied_condition1(StoreId, Options, NewTimeout)
+            end
     end.
 
 add_applied_condition3(StoreId, Options, LeaderId, Timeout) ->
