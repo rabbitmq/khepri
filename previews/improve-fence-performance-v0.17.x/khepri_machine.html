@@ -97,9 +97,9 @@ never be called directly outside of Khepri.</p>
  
   FIXME: With the switch from a list to a <code>gb_trees()</code> structure to sort aux
   queries by their target term and index in rabbitmq/khepri#461, the structure
-  became kind of specific to the <code>{applied, {Index, Term}}</code> condition. We
-  might need to change the structure again if/when we introduce another
-  condition type.</p>
+  became specific to the <code>{applied, {Index, Term}}</code> condition, and the
+  structure doesn't contain the condition anymore. We will need to change the
+  structure again if/when we introduce another condition type.</p>
 
 <h3 class="typedecl"><a name="type-machine_config">machine_config()</a></h3>
 <p><code>machine_config() = #config{store_id = <a href="/home/runner/work/khepri/khepri/doc/khepri.html#type-store_id" docgen-rel="seetype" docgen-href="khepri:khepri#store_id/0">khepri:store_id()</a>, member = <a href="/home/runner/work/khepri/ra/doc/ra.html#type-server_id" docgen-rel="seetype" docgen-href="ra:ra#server_id/0">ra:server_id()</a>, snapshot_interval = non_neg_integer()}</code></p>
