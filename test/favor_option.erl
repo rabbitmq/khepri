@@ -14,6 +14,10 @@
 -include("src/khepri_error.hrl").
 -include("test/helpers.hrl").
 
+%% This testcase breaks the `khepri:query_options()' contract on purpose to
+%% check that invalid conditions are rejected.
+-dialyzer({no_fail_call, [invalid_condition_is_rejected_test_/0]}).
+
 favor_consistency_in_get_test_() ->
     {setup,
      fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
@@ -214,4 +218,19 @@ condition_option_takes_precedence_test_() ->
                     favor => consistency,
                     timeout => 1000}))
          end)
+     ]}.
+
+invalid_condition_is_rejected_test_() ->
+    {setup,
+     fun() -> test_ra_server_helpers:setup(?FUNCTION_NAME) end,
+     fun(Priv) -> test_ra_server_helpers:cleanup(Priv) end,
+     [?_assertError(
+         ?khepri_exception(
+            invalid_query_condition, #{condition := undefined}),
+         khepri:get(?FUNCTION_NAME, [foo], #{condition => undefined})),
+      ?_assertError(
+         ?khepri_exception(
+            invalid_query_condition, #{condition := {applied, {0, 1.0}}}),
+         khepri:get(
+           ?FUNCTION_NAME, [foo], #{condition => {applied, {0, 1.0}}}))
      ]}.
