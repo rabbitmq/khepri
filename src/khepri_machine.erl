@@ -217,10 +217,10 @@
 -type aux_query() :: {query, query_fun(), khepri:query_options()}.
 %% Query executed through the Ra aux mechanism.
 
--type delayed_aux_query() :: {aux_query(),
-                              gen_statem:from(),
-                              ra:query_condition() | none}.
-%% Aux query that is delayed until a condition is met.
+-type delayed_aux_queries() :: [{aux_query(),
+                                 gen_statem:from(),
+                                 ra:query_condition() | none}].
+%% Aux queries that are delayed until their condition is met.
 
 -type query_fun() :: fun((state()) -> any()) |
                      fun((ra_machine:command_meta_data(), state()) -> any()).
@@ -264,7 +264,7 @@
               api_behaviour/0,
               command/0,
               old_command/0,
-              delayed_aux_query/0]).
+              delayed_aux_queries/0]).
 
 -define(PROJECTION_PROPS_TO_RETURN, [payload_version,
                                      child_list_version,
