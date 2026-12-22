@@ -120,6 +120,9 @@ never be called directly outside of Khepri.</p>
   <li>Moved the snapshot decision logic to the aux handler.</li>
   <li>Changed the last snapshot request timestamp source from the monotonic
   clock to the system time.</li>
+  <li>Got rid of the caching of the Ra system and Ra server configuration
+  managed by <code>khepri_cluster</code>; the startup of the state machine in now
+  independant.</li>
   </ul>
   </td>
   </tr>
