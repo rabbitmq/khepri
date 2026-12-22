@@ -2360,10 +2360,23 @@ can_use_snapshot_strategy_from_macver5(Config) ->
            khepri:start(RaSystem, RaServerConfig)),
 
         ?assertEqual(ok, khepri:fence(StoreId)),
+        ?assertEqual(
+           ok,
+           khepri_cluster:wait_for_effective_behaviour(
+             StoreId, snapshot_from_aux_handler)),
+
+        ct:pal("Force a snapshot to start the test on a known basis"),
+        ?assertEqual(ok, khepri:put(StoreId, [foo], initial)),
+        ?assertEqual(
+           ok,
+           khepri_machine:request_snapshot(
+             StoreId, "for testing purpose", #{})),
 
         RaServer = khepri_cluster:node_to_member(StoreId, Node),
+        await_snapshot_index(RaServer, 1),
         {ok, Overview1, RaServer} = ra:member_overview(RaServer),
-        ?assertMatch(#{log := #{snapshot_index := undefined}}, Overview1),
+        #{log := #{snapshot_index := InitialSnapshotIndex}} = Overview1,
+        ?assertNotEqual(undefined, InitialSnapshotIndex),
         #{aux := AuxState1} = Overview1,
         ?assertNot(khepri_machine_aux_v0:is_state(AuxState1)),
         ?assert(khepri_machine_aux:is_state(AuxState1)),
@@ -2389,7 +2402,8 @@ can_use_snapshot_strategy_from_macver5(Config) ->
              #{})),
 
         ct:pal("Still no snapshot taken"),
-        ?assertMatch(#{log := #{snapshot_index := undefined}}, Overview2),
+        #{log := #{snapshot_index := SnapshotIndex2}} = Overview2,
+        ?assertEqual(InitialSnapshotIndex, SnapshotIndex2),
         ?assertNot(khepri_machine_aux_v0:is_state(AuxState2)),
         ?assert(khepri_machine_aux:is_state(AuxState2)),
 
@@ -2400,7 +2414,7 @@ can_use_snapshot_strategy_from_macver5(Config) ->
         ct:pal("Submit command after snapshot time interval elapsed"),
         ?assertEqual(ok, khepri:put(StoreId, [foo], value)),
 
-        await_snapshot_index(RaServer, 3),
+        await_snapshot_index(RaServer, InitialSnapshotIndex + 1),
         TSAfterSnapshot = khepri_machine:take_snaspshot_timestamp(),
 
         ct:pal(
