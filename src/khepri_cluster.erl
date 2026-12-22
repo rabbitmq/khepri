@@ -121,7 +121,8 @@
 
 %% Internal.
 -export([node_to_member/2,
-         this_member/1]).
+         this_member/1,
+         remember_store/1]).
 
 -ifdef(TEST).
 -export([wait_for_ra_server_exit/1,
@@ -405,7 +406,6 @@ ensure_server_started_locked(
                     Error
             end;
         ok ->
-            ok = remember_store(RaSystem, RaServerConfig1),
             {ok, StoreId};
         {error, {already_started, _}} ->
             {ok, StoreId};
@@ -428,7 +428,6 @@ do_start_server(RaSystem, RaServerConfig) ->
        [RaServerConfig1]),
     case ra:start_server(RaSystem, RaServerConfig1) of
         ok ->
-            ok = remember_store(RaSystem, RaServerConfig1),
             ?LOG_DEBUG(
                "Started Ra server for store \"~s\"",
                [StoreId]),
@@ -496,7 +495,7 @@ stop(StoreId) when ?IS_KHEPRI_STORE_ID(StoreId) ->
 
 stop_locked(StoreId) ->
     ThisMember = this_member(StoreId),
-    case get_store_prop(StoreId, ra_system) of
+    case get_ra_system(ThisMember) of
         {ok, RaSystem} ->
             ?LOG_DEBUG(
                "Stopping member ~0p in store \"~s\"",
@@ -678,30 +677,13 @@ join(StoreId, {StoreId, RemoteNode} = _RemoteMember, Timeout) ->
 
 check_status_and_join_locked(StoreId, RemoteNode, Timeout) ->
     ThisMember = this_member(StoreId),
-    RaServerRunning = erlang:is_pid(erlang:whereis(StoreId)),
-    Prop1 = get_store_prop(StoreId, ra_system),
-    Prop2 = get_store_prop(StoreId, ra_server_config),
-    case {RaServerRunning, Prop1, Prop2} of
-        {true, {ok, RaSystem}, {ok, RaServerConfig}} ->
+    case recreate_ra_server_config_from_running_server(ThisMember) of
+        {ok, RaSystem, RaServerConfig} ->
             reset_remotely_and_join_locked(
               StoreId, ThisMember, RaSystem, RaServerConfig,
               RemoteNode, Timeout);
-        {false, {error, _} = Error, _} ->
-            Error;
-        {false, _, {error, _} = Error} ->
-            Error;
-        {false, _, _} ->
-            ?LOG_ERROR(
-               "Local Ra server ~0p not running for store \"~s\", "
-               "but properties are still available: ~0p and ~0p",
-               [ThisMember, StoreId, Prop1, Prop2]),
-            erlang:error(
-              ?khepri_exception(
-                 ra_server_not_running_but_props_available,
-                 #{store_id => StoreId,
-                   this_member => ThisMember,
-                   ra_system => Prop1,
-                   ra_server_config => Prop2}))
+        {error, _} = Error ->
+            Error
     end.
 
 -spec reset_remotely_and_join_locked(
@@ -847,7 +829,6 @@ start_and_join_locked(
             %%
             %% In this case, we stop it forcibly again (which resets it again)
             %% and retry.
-            ?assertMatch({error, _}, get_store_prop(StoreId, ra_system)),
             ?LOG_DEBUG(
                "Ra server for store \"~s\" was restarted concurrently "
                "during reset by its supervisor with PID ~0p; force it "
@@ -992,7 +973,7 @@ reset(StoreId, Timeout) ->
 
 reset_locked(StoreId, Timeout) ->
     ThisMember = this_member(StoreId),
-    case get_store_prop(StoreId, ra_system) of
+    case get_ra_system(ThisMember) of
         {ok, RaSystem}     -> do_reset(RaSystem, StoreId, ThisMember, Timeout);
         {error, _} = Error -> Error
     end.
@@ -1621,48 +1602,88 @@ complete_ra_server_config(#{cluster_name := StoreId,
                      log_init_args => LogInitArgs,
                      machine => Machine}.
 
--define(PT_STORE_IDS, {khepri, store_ids}).
+recreate_ra_server_config_from_running_server({StoreId, _} = Member) ->
+    case ra:member_overview(Member) of
+        {ok, Overview, _LeaderId} ->
+            #{
+              log_id := FriendlyName,
+              machine := MachineOverview,
+              max_pipeline_count := MaxPipelineCount,
+              membership := Membership,
+              metrics_key := MetricsKey,
+              metrics_labels := MetricsLabels,
+              min_recovery_checkpoint_interval := MinRecoveryCheckpointInterval,
+              system_config := #{name := RaSystem}
+             } = Overview,
 
--spec remember_store(RaSystem, RaServerConfig) -> ok when
+            #{store_id := StoreId,
+              metrics := MachineMetrics} = MachineOverview,
+            #{init_args := MachineConfig} = MachineMetrics,
+
+            RaServerConfig0 = #{id => Member,
+                                cluster_name => StoreId,
+                                friendly_name => FriendlyName,
+                                metrics_key => MetricsKey,
+                                metrics_labels => MetricsLabels,
+                                max_pipeline_count => MaxPipelineCount,
+                                membership => Membership,
+                                min_recovery_checkpoint_interval =>
+                                MinRecoveryCheckpointInterval,
+
+                                machine_config => MachineConfig
+                              },
+            RaServerConfig1 = complete_ra_server_config(RaServerConfig0),
+            {ok, RaSystem, RaServerConfig1};
+        {error, noproc} ->
+            Reason = ?khepri_error(
+                        not_a_khepri_store,
+                        #{store_id => StoreId}),
+            {error, Reason};
+        {error, _} = Error ->
+            Error
+    end.
+
+-spec get_ra_system(Member) -> Ret when
+      Member :: ra:server_id(),
+      Ret :: khepri:ok(RaSystem) |
+             khepri:error(?khepri_error(
+                             not_a_khepri_store,
+                             #{store_id := StoreId})) |
+             khepri:error(),
       RaSystem :: atom(),
-      RaServerConfig :: ra_server:ra_server_config().
+      StoreId :: khepri:store_id().
 %% @private
 
-remember_store(RaSystem, #{cluster_name := StoreId} = RaServerConfig) ->
-    ?assert(maps:is_key(id, RaServerConfig)),
+get_ra_system({StoreId, _} = Member) ->
+    case ra:member_overview(Member) of
+        {ok, #{system_config := #{name := RaSystem}}, _LeaderId} ->
+            {ok, RaSystem};
+        {error, noproc} ->
+            Reason = ?khepri_error(
+                        not_a_khepri_store,
+                        #{store_id => StoreId}),
+            {error, Reason};
+        {error, _} = Error ->
+            Error
+    end.
+
+-define(PT_STORE_IDS, {khepri, store_ids}).
+
+-spec remember_store(StoreId) -> ok when
+      StoreId :: khepri:store_id().
+%% @private
+
+remember_store(StoreId) ->
     Lock = store_ids_lock(),
     global:set_lock(Lock, [node()]),
     try
         StoreIds = persistent_term:get(?PT_STORE_IDS, #{}),
-        Props = #{ra_system => RaSystem,
-                  ra_server_config => RaServerConfig},
-        StoreIds1 = StoreIds#{StoreId => Props},
+        StoreIds1 = StoreIds#{StoreId => true},
         persistent_term:put(?PT_STORE_IDS, StoreIds1)
     after
             global:del_lock(Lock, [node()])
     end,
     ok.
-
--spec get_store_prop(StoreId, PropName) -> Ret when
-      StoreId :: khepri:store_id(),
-      PropName :: ra_system | ra_server_config,
-      PropValue :: any(),
-      Ret :: khepri:ok(PropValue) |
-             khepri:error(?khepri_error(
-                             not_a_khepri_store,
-                             #{store_id := StoreId})).
-%% @private
-
-get_store_prop(StoreId, PropName) ->
-    case persistent_term:get(?PT_STORE_IDS, #{}) of
-        #{StoreId := #{PropName := PropValue}} ->
-            {ok, PropValue};
-        _ ->
-            Reason = ?khepri_error(
-                        not_a_khepri_store,
-                        #{store_id => StoreId}),
-            {error, Reason}
-    end.
 
 -spec forget_store(StoreId) -> ok when
       StoreId :: khepri:store_id().
