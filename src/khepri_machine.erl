@@ -2030,6 +2030,15 @@ do_handle_aux(
     {AuxState3, SideEffects} = maybe_request_snapshot_from_aux(
                                  AuxState2, IntState, []),
     {no_reply, AuxState3, IntState, SideEffects};
+do_handle_aux(
+  _RaState, cast,
+  {request_snapshot, Reason},
+  AuxState, IntState) ->
+    AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
+    Now = take_snaspshot_timestamp(),
+    {AuxState2, SideEffects} = release_cursor_from_aux(
+                                 AuxState1, IntState, [], Now, Reason),
+    {no_reply, AuxState2, IntState, SideEffects};
 do_handle_aux(_RaState, _Type, _Command, AuxState, IntState) ->
     AuxState1 = handle_delayed_aux_queries(AuxState, IntState),
     {no_reply, AuxState1, IntState}.
@@ -2564,9 +2573,15 @@ do_apply(
     index := RaftIndex} = Meta,
   #request_snapshot{args = #request_snapshot_v1{reason = Reason}} = Command,
   State) when MacVer >= ?API_BEHAV_MACVER(request_snapshot) ->
-    {State1, SideEffects} = release_cursor_from_machine(
-                              State, RaftIndex, Reason, []),
-    Ret = {State1, ok, SideEffects},
+    Ret = case does_api_comply_with(snapshot_from_aux_handler, MacVer) of
+              true ->
+                  SideEffects = [{aux, {request_snapshot, Reason}}],
+                  {State, ok, SideEffects};
+              false ->
+                  {State1, SideEffects} = release_cursor_from_machine(
+                                            State, RaftIndex, Reason, []),
+                  {State1, ok, SideEffects}
+          end,
     post_apply(Ret, Meta, Command);
 do_apply(
   #{machine_version := MacVer} = Meta,
