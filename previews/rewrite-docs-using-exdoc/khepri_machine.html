@@ -5,14 +5,16 @@
     <meta http-equiv="x-ua-compatible" content="ie=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="generator" content="ExDoc v0.40.3">
-    <meta name="project" content="khepri v0.19.1">
+    <meta name="project" content="khepri v0.20.0">
 
 
-    <title>khepri_machine — khepri v0.19.1</title>
+    <title>khepri_machine — khepri v0.20.0</title>
+
+      <link rel="icon" href="assets/favicon.svg" />
 
     <link rel="stylesheet" href="dist/html-erlang-KCHZLXSC.css" />
 
-    <script defer src="dist/sidebar_items-7535B109.js"></script>
+    <script defer src="dist/sidebar_items-E185DFAF.js"></script>
     <script defer src="docs_config.js"></script>
     <script defer src="dist/html-Y2MUTVIN.js"></script>
 
@@ -32,12 +34,16 @@
   <div class="sidebar-header">
     <div class="sidebar-projectInfo">
 
+        <a href="introduction.html" class="sidebar-projectImage">
+          <img src="assets/logo.svg" alt="khepri" />
+        </a>
+
       <div>
-        <a href="readme.html" class="sidebar-projectName" translate="no">
+        <a href="introduction.html" class="sidebar-projectName" translate="no">
 khepri
         </a>
         <div class="sidebar-projectVersion" translate="no">
-          v0.19.1
+          v0.20.0
         </div>
       </div>
     </div>
@@ -94,12 +100,12 @@ khepri
   <div class="heading-with-actions top-heading">
     <h1>
       <span translate="no">khepri_machine</span> 
-      <small class="app-vsn" translate="no">(khepri v0.19.1)</small>
+      <small class="app-vsn" translate="no">(khepri v0.20.0)</small>
 
     </h1>
 
 
-      <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L105" title="View Source" class="icon-action" rel="help nofollow">
+      <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L125" title="View Source" class="icon-action" rel="help nofollow">
         <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         <span class="sr-only">View Source</span>
       </a>
@@ -108,7 +114,7 @@ khepri
 
 
     <section id="moduledoc">
-<p>Khepri private low-level API.</p><p>This module exposes the private &quot;low-level&quot; API to the Khepri database and state machine. Main functions correspond to Ra commands implemented by the state machine. All functions in <a href="khepri.html"><code>khepri</code></a> are built on top of this module.</p><p>This module is private. The documentation is still visible because it may help understand some implementation details. However, this module should never be called directly outside of Khepri.</p><h3 id="module-state-machine-history" class="section-heading"><a href="#module-state-machine-history" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text"><a name="State_machine_history">State machine history</a></span></h3><p>&lt;table&gt;&lt;tr&gt;&lt;th&gt;Version&lt;/th&gt;&lt;th&gt;What changed&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0&lt;/td&gt;&lt;td&gt;Initial version&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;1&lt;/td&gt;&lt;td&gt;</p><ul><li>Added deduplication mechanism:<ul><li>new command option <code>protect_against_dups</code></li><li>new commands <code>#dedup{}</code> and <code>#dedup_ack{}</code></li><li>new state field <code>dedups</code></li></ul></li><li>Added command <code>#unregister_projections{}</code>. The previous <code>#unregister_projection{}</code> is still supported for backward-compatibility but it is no longer created.</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;2&lt;/td&gt;&lt;td&gt;</p><ul><li>Changed the data structure for the reverse index used to track keep-while conditions to be a prefix tree (see <a href="khepri_prefix_tree.html"><code>khepri_prefix_tree</code></a>).</li><li>Moved the expiration of dedups to the <code>tick</code> aux effect. This also introduces a new command <code>#drop_dedups{}</code>.</li><li>Added the <code>delete_reason</code> to the list of properties that can be returned. It is returned by default if the effective machine version is 2 or more.</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;3&lt;/td&gt;&lt;td&gt;</p><ul><li>Added support for multi-table projections (see <a href="khepri_projection.html"><code>khepri_projection</code></a>).</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;4&lt;/td&gt;&lt;td&gt;</p><ul><li>Added uniform commands, replacing all existing commands.</li><li>Added <code>#request_snapshot{}</code> helper command for tests.</li><li>Started to record init arguments in the machine state.</li><li>Started to track unreleased command footprint in state machine metrics.</li><li>Started to use unreleased command footprint to determine if a snapshot is needed.</li><li>Started to use the last snasphot timestamp to determine if a snapshot is needed.</li><li>Extended the trigger mechanism to support other types of action, in addition to stored procedures. This comes with two new records: the <code>#register_trigger_v2{}</code> command and <code>#triggered_v2{}</code>, stored in the machine state. The extended mechanism continues to support stored procedure (the previous mechanism is not used with version 4).</li><li>Started to cache the list of cluster member nodenames in the machine state. The machine state was modified to add the <code>cached_members</code> list at its end.</li><li>Added the <code>where</code> option for triggers, to allow the caller to decide on which cluster member(s) the trigger action is executed. See <a href="khepri.html#t:trigger_options/0"><code>khepri:trigger_options()</code></a>.</li><li>Added support for process-lifetime-based triggers. The trigger can be executed when a process exits.</li><li>Added support for process-lifetime-based <code>keep_while</code> condition. The <code>keep_while</code> put option can take a PID. The tree node will be deleted as soon as the associated process exits. See <a href="khepri_condition.html#t:keep_while/0"><code>khepri_condition:keep_while()</code></a>.</li><li>Added support for &quot;apply MFA&quot; and &quot;send message&quot; trigger actions.</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</p>
+<p>Khepri private low-level API.</p><p>This module exposes the private &quot;low-level&quot; API to the Khepri database and state machine. Main functions correspond to Ra commands implemented by the state machine. All functions in <a href="khepri.html"><code>khepri</code></a> are built on top of this module.</p><p>This module is private. The documentation is still visible because it may help understand some implementation details. However, this module should never be called directly outside of Khepri.</p><h3 id="module-state-machine-history" class="section-heading"><a href="#module-state-machine-history" class="hover-link"><i class="ri-link-m" aria-hidden="true"></i></a><span class="text"><a name="State_machine_history">State machine history</a></span></h3><p>&lt;table&gt;&lt;tr&gt;&lt;th&gt;Version&lt;/th&gt;&lt;th&gt;What changed&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;0&lt;/td&gt;&lt;td&gt;Initial version&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;1&lt;/td&gt;&lt;td&gt;</p><ul><li>Added deduplication mechanism:<ul><li>new command option <code>protect_against_dups</code></li><li>new commands <code>#dedup{}</code> and <code>#dedup_ack{}</code></li><li>new state field <code>dedups</code></li></ul></li><li>Added command <code>#unregister_projections{}</code>. The previous <code>#unregister_projection{}</code> is still supported for backward-compatibility but it is no longer created.</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;2&lt;/td&gt;&lt;td&gt;</p><ul><li>Changed the data structure for the reverse index used to track keep-while conditions to be a prefix tree (see <a href="khepri_prefix_tree.html"><code>khepri_prefix_tree</code></a>).</li><li>Moved the expiration of dedups to the <code>tick</code> aux effect. This also introduces a new command <code>#drop_dedups{}</code>.</li><li>Added the <code>delete_reason</code> to the list of properties that can be returned. It is returned by default if the effective machine version is 2 or more.</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;3&lt;/td&gt;&lt;td&gt;</p><ul><li>Added support for multi-table projections (see <a href="khepri_projection.html"><code>khepri_projection</code></a>).</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;4&lt;/td&gt;&lt;td&gt;</p><ul><li>Added uniform commands, replacing all existing commands.</li><li>Added <code>#request_snapshot{}</code> helper command for tests.</li><li>Started to record init arguments in the machine state.</li><li>Started to track unreleased command footprint in state machine metrics.</li><li>Started to use unreleased command footprint to determine if a snapshot is needed.</li><li>Started to use the last snasphot timestamp to determine if a snapshot is needed.</li><li>Extended the trigger mechanism to support other types of action, in addition to stored procedures. This comes with two new records: the <code>#register_trigger_v2{}</code> command and <code>#triggered_v2{}</code>, stored in the machine state. The extended mechanism continues to support stored procedure (the previous mechanism is not used with version 4).</li><li>Started to cache the list of cluster member nodenames in the machine state. The machine state was modified to add the <code>cached_members</code> list at its end.</li><li>Added the <code>where</code> option for triggers, to allow the caller to decide on which cluster member(s) the trigger action is executed. See <a href="khepri.html#t:trigger_options/0"><code>khepri:trigger_options()</code></a>.</li><li>Added support for process-lifetime-based triggers. The trigger can be executed when a process exits.</li><li>Added support for process-lifetime-based <code>keep_while</code> condition. The <code>keep_while</code> put option can take a PID. The tree node will be deleted as soon as the associated process exits. See <a href="khepri_condition.html#t:keep_while/0"><code>khepri_condition:keep_while()</code></a>.</li><li>Added support for &quot;apply MFA&quot; and &quot;send message&quot; trigger actions.</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;5&lt;/td&gt;&lt;td&gt;</p><ul><li>Changed the transaction return value to help distinguish the transaction function return value from an error with the communication with the Ra server.</li><li>Introduced aux state v1, alongside the ability to upgrade the aux state record.</li><li>Moved the snapshot decision logic to the aux handler.</li><li>Changed the last snapshot request timestamp source from the monotonic clock to the system time.</li><li>Got rid of the caching of the Ra system and Ra server configuration managed by <code>khepri_cluster</code>; the startup of the state machine in now independant.</li><li>Added support for the <code>initial_members</code> Ra server configuration parameter.</li></ul><p>&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</p>
     </section>
 
 </div>
@@ -185,7 +191,7 @@ khepri
 
     <div class="summary-row">
       <div class="summary-signature">
-        <a href="#t:delayed_aux_query/0" data-no-tooltip="" translate="no">delayed_aux_query/0</a>
+        <a href="#t:delayed_aux_queries/0" data-no-tooltip="" translate="no">delayed_aux_queries/0</a>
 
       </div>
 
@@ -403,7 +409,23 @@ khepri
 
     <div class="summary-row">
       <div class="summary-signature">
-        <a href="#handle_tx_exception/1" data-no-tooltip="" translate="no">handle_tx_exception(_)</a>
+        <a href="#handle_exception/1" data-no-tooltip="" translate="no">handle_exception(_)</a>
+
+      </div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#init_aux/1" data-no-tooltip="" translate="no">init_aux(StoreId)</a>
+
+      </div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#needs_snapshot_to_fix_timestamp/1" data-no-tooltip="" translate="no">needs_snapshot_to_fix_timestamp(State)</a>
 
       </div>
 
@@ -493,7 +515,7 @@ khepri
       <h1 class="signature" translate="no">api_behaviour/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L355" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L386" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -507,7 +529,8 @@ khepri
           <pre translate="no"><span class="attribute">-type</span> api_behaviour() ::
           dedup_protection | delete_reason_in_node_props | expire_dedups_from_tick |
           indirect_deletes_in_ret | uniform_write_ret | multi_table_projections | uniform_commands |
-          request_snapshot | extended_trigger | cached_members_list | process_based_keep_while.</pre>
+          request_snapshot | extended_trigger | cached_members_list | process_based_keep_while |
+          transparent_tx_funs | aux_state_v1 | snapshot_from_aux_handler.</pre>
 
       </div>
 
@@ -524,7 +547,7 @@ khepri
       <h1 class="signature" translate="no">async_ret/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L345" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L376" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -552,7 +575,7 @@ khepri
       <h1 class="signature" translate="no">aux_query/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L326" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L350" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -580,7 +603,7 @@ khepri
       <h1 class="signature" translate="no">cached_members_list/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L320" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L347" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -608,7 +631,7 @@ khepri
       <h1 class="signature" translate="no">command/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L212" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L239" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -718,7 +741,7 @@ khepri
       <h1 class="signature" translate="no">dedups_map/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L317" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L344" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -736,17 +759,17 @@ khepri
 <p>Map to handle command deduplication.</p>
   </section>
 </section>
-<section class="detail" id="t:delayed_aux_query/0">
+<section class="detail" id="t:delayed_aux_queries/0">
 
   <div class="detail-header">
-    <a href="#t:delayed_aux_query/0" class="detail-link" data-no-tooltip="" aria-label="Link to this type">
+    <a href="#t:delayed_aux_queries/0" class="detail-link" data-no-tooltip="" aria-label="Link to this type">
       <i class="ri-link-m" aria-hidden="true"></i>
     </a>
     <div class="heading-with-actions">
-      <h1 class="signature" translate="no">delayed_aux_query/0</h1>
+      <h1 class="signature" translate="no">delayed_aux_queries/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L329" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L353" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -757,11 +780,12 @@ khepri
 
       <div class="specs">
 
-          <pre translate="no"><span class="attribute">-type</span> delayed_aux_query() :: {<a href="#t:aux_query/0">aux_query</a>(), <a href="https://www.erlang.org/doc/apps/stdlib/gen_statem.html#t:from/0">gen_statem:from</a>(), <a href="https://hexdocs.pm/ra/ra.html#t:query_condition/0">ra:query_condition</a>() | none}.</pre>
+          <pre translate="no"><span class="attribute">-type</span> delayed_aux_queries() ::
+          <a href="https://www.erlang.org/doc/apps/stdlib/gb_trees.html#t:tree/2">gb_trees:tree</a>({Term :: <a href="https://www.erlang.org/doc/apps/erts/erlang.html#t:non_neg_integer/0">non_neg_integer</a>(), <a href="https://hexdocs.pm/ra/ra.html#t:index/0">ra:index</a>(), <a href="https://www.erlang.org/doc/apps/stdlib/gen_statem.html#t:from/0">gen_statem:from</a>()}, <a href="#t:aux_query/0">aux_query</a>()).</pre>
 
       </div>
 
-<p>Aux query that is delayed until a condition is met.</p>
+<p>Aux query that is delayed until a condition is met.</p><p>FIXME: With the switch from a list to a <code>gb_trees()</code> structure to sort aux queries by their target term and index in rabbitmq/khepri#461, the structure became specific to the <code>{applied, {Index, Term}}</code> condition, and the structure doesn't contain the condition anymore. We will need to change the structure again if/when we introduce another condition type.</p>
   </section>
 </section>
 <section class="detail" id="t:machine_init_args/0">
@@ -774,7 +798,7 @@ khepri
       <h1 class="signature" translate="no">machine_init_args/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L244" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L271" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -808,7 +832,7 @@ khepri
       <h1 class="signature" translate="no">metrics/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L296" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L323" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -840,7 +864,7 @@ khepri
       <h1 class="signature" translate="no">old_command/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L225" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L252" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -886,7 +910,7 @@ khepri
       <h1 class="signature" translate="no">projection_map/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L351" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L382" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -914,7 +938,7 @@ khepri
       <h1 class="signature" translate="no">projection_tree/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L347" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L378" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -942,7 +966,7 @@ khepri
       <h1 class="signature" translate="no">props/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L194" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L221" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -972,7 +996,7 @@ khepri
       <h1 class="signature" translate="no">query_fun/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L334" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L365" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1000,7 +1024,7 @@ khepri
       <h1 class="signature" translate="no">state/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L276" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L303" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1028,7 +1052,7 @@ khepri
       <h1 class="signature" translate="no">state_v4/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L273" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L300" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1056,7 +1080,7 @@ khepri
       <h1 class="signature" translate="no">triggered/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L198" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L225" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1088,7 +1112,7 @@ khepri
       <h1 class="signature" translate="no">triggered_list/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L208" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L235" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1116,7 +1140,7 @@ khepri
       <h1 class="signature" translate="no">triggered_v2/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L202" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L229" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1149,7 +1173,7 @@ khepri
       <h1 class="signature" translate="no">triggers_map/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L281" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L308" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1179,7 +1203,7 @@ khepri
       <h1 class="signature" translate="no">triggers_map_v2/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L286" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L313" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1211,7 +1235,7 @@ khepri
       <h1 class="signature" translate="no">tx_ret/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L341" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L372" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1222,7 +1246,7 @@ khepri
 
       <div class="specs">
 
-          <pre translate="no"><span class="attribute">-type</span> tx_ret() :: <a href="khepri.html#t:ok/1">khepri:ok</a>(<a href="khepri_tx.html#t:tx_fun_result/0">khepri_tx:tx_fun_result</a>()) | <a href="khepri_tx.html#t:tx_abort/0">khepri_tx:tx_abort</a>() | <a href="https://www.erlang.org/doc/apps/erts/erlang.html#t:no_return/0">no_return</a>().</pre>
+          <pre translate="no"><span class="attribute">-type</span> tx_ret() :: <a href="khepri_tx.html#t:tx_fun_result/0">khepri_tx:tx_fun_result</a>() | <a href="khepri_tx.html#t:tx_abort/0">khepri_tx:tx_abort</a>() | <a href="https://www.erlang.org/doc/apps/erts/erlang.html#t:no_return/0">no_return</a>().</pre>
 
       </div>
 
@@ -1239,7 +1263,7 @@ khepri
       <h1 class="signature" translate="no">write_ret/0</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L338" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L369" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1280,7 +1304,7 @@ khepri
       <h1 class="signature" translate="no">convert_to_uniform_command(Command)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L2573" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L2751" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1312,7 +1336,7 @@ khepri
       <h1 class="signature" translate="no">delete(StoreId, PathPattern, Options)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L554" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L587" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1345,7 +1369,7 @@ khepri
       <h1 class="signature" translate="no">does_api_comply_with(Behaviour, MacVer)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L3236" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L3427" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1378,7 +1402,7 @@ khepri
       <h1 class="signature" translate="no">fence(StoreId, Timeout)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L461" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L495" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1407,7 +1431,7 @@ khepri
       <h1 class="signature" translate="no">fold(StoreId, PathPattern, Fun, Acc, Options)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L428" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L462" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1433,17 +1457,61 @@ khepri
 <p>Returns all tree nodes matching the given path pattern.</p>
   </section>
 </section>
-<section class="detail" id="handle_tx_exception/1">
+<section class="detail" id="handle_exception/1">
 
   <div class="detail-header">
-    <a href="#handle_tx_exception/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+    <a href="#handle_exception/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
       <i class="ri-link-m" aria-hidden="true"></i>
     </a>
     <div class="heading-with-actions">
-      <h1 class="signature" translate="no">handle_tx_exception(_)</h1>
+      <h1 class="signature" translate="no">handle_exception(_)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L759" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L824" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+
+  </section>
+</section>
+<section class="detail" id="init_aux/1">
+
+  <div class="detail-header">
+    <a href="#init_aux/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">init_aux(StoreId)</h1>
+
+
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L1836" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+
+  </section>
+</section>
+<section class="detail" id="needs_snapshot_to_fix_timestamp/1">
+
+  <div class="detail-header">
+    <a href="#needs_snapshot_to_fix_timestamp/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">needs_snapshot_to_fix_timestamp(State)</h1>
+
+
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L4786" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1465,7 +1533,7 @@ khepri
       <h1 class="signature" translate="no">register_projection(StoreId, PathPattern, Projection, Options)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L978" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L1040" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1499,7 +1567,7 @@ khepri
       <h1 class="signature" translate="no">register_trigger(StoreId, TriggerId, EventFilter, Action, Options)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L808" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L870" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1538,7 +1606,7 @@ khepri
       <h1 class="signature" translate="no">transaction(StoreId, FunOrPath, Args, ReadWrite, Options)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L594" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L637" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1562,7 +1630,7 @@ khepri
 
       </div>
 
-<p>Runs a transaction and returns the result.</p>
+<p>Runs a transaction and returns the result.</p><p>In the case of a synchronous transaction, the transaction function, whether it is an anonymous function or a store procedure, is executed as if Khepri was not involved: the return value of <a href="#transaction/5"><code>transaction/5</code></a> is the return value of the transaction function.</p><p>If the transaction function throws an exception, the exception is raised as is. If there is an error with the communication with the store, a new exception is raised with the error.</p><p>In the case of an asynchronous transaction, <code>ok</code> is always returned.</p>
   </section>
 </section>
 <section class="detail" id="unregister_projections/3">
@@ -1575,7 +1643,7 @@ khepri
       <h1 class="signature" translate="no">unregister_projections(StoreId, Names, Options)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L1034" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L1096" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1608,7 +1676,7 @@ khepri
       <h1 class="signature" translate="no">version()</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L3132" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L3323" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1619,7 +1687,7 @@ khepri
 
       <div class="specs">
 
-          <pre translate="no"><span class="attribute">-spec</span> version() -> MacVer when MacVer :: 4.</pre>
+          <pre translate="no"><span class="attribute">-spec</span> version() -> MacVer when MacVer :: 5.</pre>
 
       </div>
 
@@ -1636,7 +1704,7 @@ khepri
       <h1 class="signature" translate="no">which_module(MacVer)</h1>
 
 
-        <a href="https://github.com/rabbitmq/khepri/blob/v0.19.1/src/khepri_machine.erl#L3140" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/rabbitmq/khepri/blob/v0.20.0/src/khepri_machine.erl#L3331" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -1647,7 +1715,7 @@ khepri
 
       <div class="specs">
 
-          <pre translate="no"><span class="attribute">-spec</span> which_module(MacVer) -> Module when MacVer :: 0..4, Module :: khepri_machine.</pre>
+          <pre translate="no"><span class="attribute">-spec</span> which_module(MacVer) -> Module when MacVer :: 0..5, Module :: khepri_machine.</pre>
 
       </div>
 
@@ -1663,9 +1731,9 @@ khepri
         <p>
 
             <span class="line">
-              <a href="https://hex.pm/packages/khepri/0.19.1">Hex Package</a>
+              <a href="https://hex.pm/packages/khepri/0.20.0">Hex Package</a>
 
-              <a href="https://preview.hex.pm/preview/khepri/0.19.1">Hex Preview</a>
+              <a href="https://preview.hex.pm/preview/khepri/0.20.0">Hex Preview</a>
 
             </span>
 
